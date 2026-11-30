@@ -1,8 +1,10 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { useGetHomeSummary } from '@ziper/api';
 import { useState } from 'react';
 import { usePlatform } from '../../../bridge/provider';
-import { BottomNavigation } from '../../../components';
+import { BottomNavigation, HeaderIconButton, HeaderMain, showToast } from '../../../components';
 import { HomeBoards } from '../../../features/board';
+import { RecentProducts, RediscoveryBanner } from '../../../features/home';
 import { useTabNavigation } from '../../../shared/use-tab-navigation';
 import * as styles from '../../../styles/home.css';
 
@@ -10,10 +12,16 @@ export const Route = createFileRoute('/_app/(tabs)/')({
   component: HomePage,
 });
 
+const RECENT_LIMIT = 3;
+
 function HomePage() {
   const { platform, status } = usePlatform();
   const [registration, setRegistration] = useState<'idle' | 'opening' | 'error'>('idle');
   const selectTab = useTabNavigation();
+  const navigate = useNavigate();
+  // 내 보드는 보드 수정·삭제 뒤 갱신되는 useGetBoards 를 그대로 쓰고, 여기서는 배너·최근 저장만 쓴다.
+  const summary = useGetHomeSummary({ recentLimit: RECENT_LIMIT });
+  const data = summary.data?.data;
 
   async function openRegistration() {
     setRegistration('opening');
@@ -27,9 +35,20 @@ function HomePage() {
 
   return (
     <main className={styles.page}>
+      <HeaderMain right={<HeaderIconButton icon="bell-line" label="알림" />} />
       <div className={styles.content}>
-        {/* 홈의 배너·최근 저장은 홈 작업에서 채운다. 여기서는 보드 영역만 둔다. */}
+        <RediscoveryBanner count={data?.rediscoveryCount} />
         <HomeBoards />
+        <RecentProducts
+          products={data?.recentProducts}
+          isError={summary.isError}
+          onRetry={() => void summary.refetch()}
+          onOpen={(cardId) =>
+            void navigate({ to: '/products/$cardId', params: { cardId: String(cardId) } }).catch(
+              () => showToast('상품 상세를 열지 못했어요.'),
+            )
+          }
+        />
         {registration === 'error' && (
           <p className={styles.error} role="alert">
             상품 추가 화면을 열지 못했어요.
