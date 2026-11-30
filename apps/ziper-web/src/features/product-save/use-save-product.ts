@@ -1,5 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createProductCard, getGetBoardsQueryKey, uploadImage } from '@ziper/api';
+import {
+  createProductCard,
+  getGetBoardsQueryKey,
+  getGetHomeSummaryQueryKey,
+  uploadImage,
+} from '@ziper/api';
 import { ApiError } from '@ziper/api/http';
 import type { FallbackIcon } from '@ziper/api/product-fields';
 
@@ -77,6 +82,7 @@ export function useSaveProduct() {
     onSuccess: (result) => {
       if (result.status === 'done') {
         void queryClient.invalidateQueries({ queryKey: getGetBoardsQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: getGetHomeSummaryQueryKey() });
       }
     },
   });

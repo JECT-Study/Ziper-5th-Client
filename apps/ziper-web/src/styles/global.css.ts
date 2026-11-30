@@ -10,6 +10,12 @@ globalStyle('html', {
   WebkitTapHighlightColor: 'transparent',
 });
 
+// 맥 트랙패드·iOS Safari 는 문서 끝에서 더 굴리면 화면이 고무줄처럼 늘어났다 돌아온다(바운스).
+// 앱처럼 보이도록 끈다. 시트처럼 안쪽 스크롤이 있는 곳은 각자 overscrollBehavior 를 따로 둔다.
+globalStyle('html, body', {
+  overscrollBehaviorY: 'none',
+});
+
 const clickable =
   ':where(a[href], button, summary, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"]), [role="button"], [role="link"], [role="tab"])';
 

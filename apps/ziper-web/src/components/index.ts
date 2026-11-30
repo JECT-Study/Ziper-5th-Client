@@ -9,6 +9,7 @@ export { HeaderIconButton, HeaderMain, HeaderSub } from './Header';
 export { Icon, Spinner, type IconName } from './Icon';
 export { Modal } from './Modal';
 export { SegmentedControl } from './SegmentedControl';
+export { Splash } from './Splash';
 export { SocialLoginButton, type SocialProvider } from './SocialLoginButton';
 export { TextField } from './TextField';
 export { Toast } from './Toast';

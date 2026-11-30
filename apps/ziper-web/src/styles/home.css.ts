@@ -14,7 +14,7 @@ export const content = style({
   flex: 1,
   display: 'flex',
   flexDirection: 'column',
-  paddingTop: vars.space[16],
+  paddingBottom: vars.space[24],
 });
 
 export const error = style({
