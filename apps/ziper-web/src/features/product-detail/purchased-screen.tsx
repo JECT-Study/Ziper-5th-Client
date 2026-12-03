@@ -2,7 +2,14 @@ import { openOriginalUrl } from '@ziper/api';
 import { BridgeError } from '@ziper/bridge/contract';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePlatform } from '../../bridge/provider';
-import { BottomNavigation, HeaderIconButton, HeaderSub, showToast } from '../../components';
+import {
+  BottomNavigation,
+  Button,
+  Footer,
+  HeaderIconButton,
+  HeaderSub,
+  showToast,
+} from '../../components';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { productRejection } from './product-errors';
 import type { PurchasedProduct } from './purchases';
@@ -19,6 +26,7 @@ export function PurchasedScreen({
   onRetryEntry,
   openProduct,
   goBack,
+  fromRediscovery = false,
 }: {
   sort: ProductSort;
   onSortChange: (sort: ProductSort) => void;
@@ -26,6 +34,7 @@ export function PurchasedScreen({
   onRetryEntry: () => void;
   openProduct: (product: PurchasedProduct) => Promise<unknown>;
   goBack: () => Promise<unknown>;
+  fromRediscovery?: boolean;
 }) {
   const { platform, status } = usePlatform();
   const selectTab = useTabNavigation();
@@ -163,6 +172,11 @@ export function PurchasedScreen({
             }
             onOpenOriginal={(product) => void openOriginal(product)}
           />
+        )}
+        {fromRediscovery && (
+          <Footer>
+            <Button onClick={() => void back()}>재발견 이어보기</Button>
+          </Footer>
         )}
       </div>
       <BottomNavigation

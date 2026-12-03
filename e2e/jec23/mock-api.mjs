@@ -18,6 +18,7 @@ const retiredImageUrl = 'https://retired.example.invalid/product.png';
 const rediscoveryInterval = 14 * 24 * 60 * 60 * 1_000;
 const product = (cardId, productTitle, price, boardIds, status = 'PLANNED') => ({
   cardId,
+  rediscoveryStage: 0,
   productTitle,
   price,
   boardLinks: new Map(boardIds.map((id) => [id, 0])),
@@ -43,6 +44,54 @@ const seed = () => [
   product(10, '구매한 셔츠', 45000, [2], 'PURCHASED'),
   product(11, '구매한 바지', 50000, [2], 'PURCHASED'),
 ];
+// JEC-21: provisional rediscovery queue (JEC-80~82 contract), enabled with ?rediscovery=1.
+const rediscoverySeed = () =>
+  [
+    ['오버핏 울 블렌드 니트 가디건', 39000, [1, 2], '무신사', '소개팅 때 입을 니트', '#cfd8c4', 0],
+    ['셔링 롱 스커트', 27500, [1], '에이블리', null, '#e9d6cf', 0],
+    [
+      '캐시미어 머플러 차콜 그레이 롱 사이즈 겨울 한정 에디션',
+      89000,
+      [1, 2],
+      '29CM',
+      '선물용',
+      null,
+      1,
+    ],
+    ['와이드 데님 팬츠', 45900, [2], null, null, '#c9d3e6', 0],
+    ['레더 미니 크로스백', 64000, [1], '지그재그', '세일하면 사기', null, 2],
+  ].map(([title, price, boardIds, shop, memo, color, stage], i) => ({
+    ...product(20 + i, title, price, boardIds),
+    shop,
+    memo,
+    imageUrl: color && `/api/_jec23/images/${color.slice(1)}.svg`,
+    imageStatus: color ? 'READY' : 'NONE',
+    fallbackIcon: ['TOP', 'SKIRT', 'ACCESSORY', 'PANTS', 'ACCESSORY'][i],
+    rediscoveryStage: stage,
+  }));
+let rediscoveryFailure = null;
+let rediscoveryFailures = 0;
+function failRediscovery(step) {
+  if (rediscoveryFailure !== step || rediscoveryFailures <= 0) return false;
+  rediscoveryFailures -= 1;
+  return true;
+}
+const isRediscoverable = (card, at = Date.now()) =>
+  card.status === 'PLANNED' &&
+  card.link.status !== 'REMOVED' &&
+  Date.parse(card.nextRediscoveryAt) <= at;
+const rediscoveryDto = ({
+  boardLinks,
+  updatedOrder: _order,
+  nextRediscoveryAt: _next,
+  ...card
+}) => ({
+  ...card,
+  savedBoardCount: boardLinks.size,
+  daysElapsed: 14,
+});
+const imageSvg = (color) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#${color}"/></svg>`;
 let cards = seed();
 let nextUpdatedOrder = 1;
 let dropMutationReplies = false;
@@ -148,6 +197,11 @@ createServer(async (req, res) => {
     res.destroy();
   };
   try {
+    const imagePath = /^\/api\/_jec23\/images\/([0-9a-f]{6})\.svg$/.exec(pathname);
+    if (method === 'GET' && imagePath) {
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
+      return res.end(imageSvg(imagePath[1]));
+    }
     if (method === 'GET' && pathname === '/api/_jec23/ready') {
       return json(200, { fixture: 'jec23' });
     }
@@ -215,6 +269,16 @@ createServer(async (req, res) => {
       sessionErrorOnPurchasedPage = ['401', '403', '503'].includes(reissue) ? reissue : null;
       const entryReissue = searchParams.get('failReissueOnce');
       failReissueOnce = entryReissue === '1' ? '503' : entryReissue === '403' ? '403' : null;
+      rediscoveryFailure = searchParams.get('rediscoveryFailure');
+      rediscoveryFailures = Number(searchParams.get('rediscoveryFailures') ?? 1);
+      if (searchParams.get('rediscovery') === '1') {
+        // Only the rediscovery seed is due; the JEC-23 cards were visited recently.
+        for (const card of cards) recordVisit(card);
+        cards.push(...rediscoverySeed());
+      }
+      if (searchParams.get('rediscovery') === 'empty') {
+        for (const card of cards) recordVisit(card);
+      }
       if (sessionErrorOnPurchasedPage) {
         cards.push(product(12, '구매한 가방', 59000, [2], 'PURCHASED'));
       }
@@ -273,6 +337,76 @@ createServer(async (req, res) => {
           )
           .map(({ cardId }) => cardId),
       });
+    }
+    if (method === 'GET' && pathname === '/api/v1/home') {
+      const recentLimit = Number(searchParams.get('recentLimit') ?? 10);
+      return json(200, {
+        rediscoveryCount: cards.filter((card) => isRediscoverable(card)).length,
+        boards: [],
+        recentProducts: cards
+          .filter((card) => card.status === 'PLANNED')
+          .slice(-recentLimit)
+          .map(dto),
+      });
+    }
+    if (method === 'GET' && pathname === '/api/v1/rediscovery/cards') {
+      if (failRediscovery('cards')) {
+        return json(503, { code: 'TEMPORARY_FAILURE' });
+      }
+      const due = cards.filter((card) => isRediscoverable(card)).map(rediscoveryDto);
+      return json(200, { totalCount: due.length, cards: due });
+    }
+    const rediscoveryAction = /^\/api\/v1\/rediscovery\/cards\/(\d+)\/actions$/.exec(pathname);
+    if (method === 'POST' && rediscoveryAction) {
+      const { action } = await readJson(req);
+      const card = cards.find(({ cardId }) => cardId === Number(rediscoveryAction[1]));
+      if (!card) return json(404, { code: 'PRODUCT_CARD_NOT_FOUND' });
+      if (!['KEEP', 'PURCHASE', 'DELETE'].includes(action))
+        return json(400, { code: 'INVALID_REQUEST' });
+      if (failRediscovery('action')) {
+        return json(503, { code: 'TEMPORARY_FAILURE' });
+      }
+      if (card.status !== 'PLANNED') {
+        return json(409, { code: 'ALREADY_PROCESSED', detail: '이미 정리된 상품이에요' });
+      }
+      let nextRediscoveryDays = null;
+      if (action === 'KEEP') {
+        nextRediscoveryDays = card.rediscoveryStage === 0 ? 30 : 90;
+        card.rediscoveryStage = card.rediscoveryStage === 0 ? 1 : 2;
+        card.nextRediscoveryAt = new Date(
+          Date.now() + nextRediscoveryDays * 86_400_000,
+        ).toISOString();
+      } else {
+        card.status = action === 'PURCHASE' ? 'PURCHASED' : 'DELETED';
+      }
+      card.updatedOrder = nextUpdatedOrder++;
+      return json(200, {
+        cardId: card.cardId,
+        action,
+        affectedBoardCount: card.boardLinks.size,
+        nextRediscoveryDays,
+      });
+    }
+    if (method === 'POST' && pathname === '/api/v1/rediscovery/report') {
+      const { items } = await readJson(req);
+      if (failRediscovery('report')) {
+        return json(503, { code: 'TEMPORARY_FAILURE' });
+      }
+      const ids = items.map(({ cardId }) => cardId);
+      if (new Set(ids).size !== ids.length) return json(400, { code: 'DUPLICATE_CARD' });
+      const body = { totalProcessedCount: 0 };
+      for (const action of ['KEEP', 'PURCHASE', 'DELETE']) {
+        const key = action.toLowerCase();
+        const picked = items.filter((item) => item.action === action);
+        const prices = picked.map(({ cardId }) => cards.find((card) => card.cardId === cardId));
+        if (prices.some((card) => !card)) return json(404, { code: 'PRODUCT_CARD_NOT_FOUND' });
+        body[`${key}Count`] = picked.length;
+        body.totalProcessedCount += picked.length;
+        if (action === 'DELETE') {
+          body.deleteTotalPrice = prices.reduce((sum, card) => sum + (card.price ?? 0), 0);
+        }
+      }
+      return json(200, body);
     }
     if (method === 'POST' && pathname === '/api/v1/boards') {
       const { name: rawName } = await readJson(req);

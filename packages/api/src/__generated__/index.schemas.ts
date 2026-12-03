@@ -1035,6 +1035,146 @@ export interface StatusResponse {
   lockedUntil: Date | null;
 }
 
+/**
+ * 카테고리 대체 아이콘 (없으면 null)
+ * @nullable
+ */
+export type RediscoveryCardResponseFallbackIcon =
+  | 'TOP'
+  | 'PANTS'
+  | 'SKIRT'
+  | 'ACCESSORY'
+  | 'BEAUTY'
+  | null;
+/**
+ * 이미지 미러링/준비 상태 (NONE | PENDING | READY | FAILED)
+ */
+export type RediscoveryCardResponseImageStatus = 'NONE' | 'PENDING' | 'READY' | 'FAILED';
+/**
+ * 재발견 스와이프 카드 응답
+ */
+export interface RediscoveryCardResponse {
+  /** 상품 카드 ID */
+  cardId: number;
+  /**
+   * 쇼핑몰명 (없으면 null)
+   * @nullable
+   */
+  shop?: string | null;
+  /** 전체 상품명 (말줄임 처리 없이 원본 전체 반환) */
+  productTitle: string;
+  /** 상품 가격 (KRW 원 단위) */
+  price: number;
+  /**
+   * 한 줄 메모 (없으면 null)
+   * @nullable
+   */
+  memo?: string | null;
+  /**
+   * 원본 외부 이미지 URL (없으면 null)
+   * @nullable
+   */
+  imageUrl?: string | null;
+  /**
+   * 자체 저장소 썸네일 Signed URL (imageFileId가 없거나 조회 실패 시 null)
+   * @nullable
+   */
+  imageFileUrl?: string | null;
+  /**
+   * 카테고리 대체 아이콘 (없으면 null)
+   * @nullable
+   */
+  fallbackIcon?: RediscoveryCardResponseFallbackIcon;
+  /** 이미지 미러링/준비 상태 (NONE | PENDING | READY | FAILED) */
+  imageStatus: RediscoveryCardResponseImageStatus;
+  /** 공유 상품 링크 상태 정보 */
+  link: ProductLinkStatusResponse;
+  /** 연결된 해시태그 목록 (기본 태그 우선, ID 오름차순) */
+  tags: TagResponse[];
+  /** 상품이 담긴 활성 보드 수 */
+  savedBoardCount: number;
+  /** 마지막 상세 조회·원본 이동·저장 시점부터 경과한 일수 (내림) */
+  daysElapsed: number;
+  /** 재발견 단계 (0: 14일, 1: 30일, 2: 90일) */
+  rediscoveryStage: number;
+}
+
+/**
+ * 재발견 스와이프 큐 응답
+ */
+export interface RediscoveryCardListResponse {
+  /** 재발견 대상 상품 수 */
+  totalCount: number;
+  cards: RediscoveryCardResponse[];
+}
+
+/**
+ * 재발견 액션 (KEEP | PURCHASE | DELETE)
+ */
+export type RediscoveryActionRequestAction = 'KEEP' | 'PURCHASE' | 'DELETE';
+/**
+ * 재발견 액션 요청
+ */
+export interface RediscoveryActionRequest {
+  /** 재발견 액션 (KEEP | PURCHASE | DELETE) */
+  action: RediscoveryActionRequestAction;
+}
+
+/**
+ * 재발견 액션 (KEEP | PURCHASE | DELETE)
+ */
+export type RediscoveryActionResponseAction = 'KEEP' | 'PURCHASE' | 'DELETE';
+/**
+ * 재발견 액션 응답
+ */
+export interface RediscoveryActionResponse {
+  /** 상품 카드 ID */
+  cardId: number;
+  /** 재발견 액션 (KEEP | PURCHASE | DELETE) */
+  action: RediscoveryActionResponseAction;
+  /** 반영된 활성 보드 수 */
+  affectedBoardCount: number;
+  /**
+   * KEEP 일 때 다음 재발견까지 일수 (30 | 90)
+   * @nullable
+   */
+  nextRediscoveryDays?: number | null;
+}
+
+/**
+ * 재발견 액션 (KEEP | PURCHASE | DELETE)
+ */
+export type RediscoveryReportItemAction = 'KEEP' | 'PURCHASE' | 'DELETE';
+export interface RediscoveryReportItem {
+  /** 상품 카드 ID */
+  cardId: number;
+  /** 재발견 액션 (KEEP | PURCHASE | DELETE) */
+  action: RediscoveryReportItemAction;
+}
+
+/**
+ * 재발견 세션 완료 리포트 요청
+ */
+export interface RediscoveryReportRequest {
+  items: RediscoveryReportItem[];
+}
+
+/**
+ * 재발견 세션 완료 리포트 응답
+ */
+export interface RediscoveryReportResponse {
+  /** 유지 건수 */
+  keepCount: number;
+  /** 구매 완료 건수 */
+  purchaseCount: number;
+  /** 삭제 건수 */
+  deleteCount: number;
+  /** 정리한 위시 금액: 삭제한 상품의 저장 가격 합계 (KRW, 0건이면 0) */
+  deleteTotalPrice: number;
+  /** 전체 처리 건수 */
+  totalProcessedCount: number;
+}
+
 export type UploadImageBody = {
   /** 업로드할 이미지 파일 (image/jpeg, image/png, image/webp, 최대 5MB) */
   file: Blob | File;

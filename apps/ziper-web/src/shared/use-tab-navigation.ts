@@ -1,8 +1,12 @@
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import type { BottomTab } from '../components';
 
-// 아직 화면이 없는 탭(재발견)은 빠져 있다. 화면이 생기면 주소를 더한다.
-const TAB_PATHS: Partial<Record<BottomTab, string>> = { home: '/', board: '/boards', my: '/my' };
+const TAB_PATHS: Record<BottomTab, string> = {
+  home: '/',
+  board: '/boards',
+  rediscover: '/rediscover',
+  my: '/my',
+};
 
 /**
  * 하단 탭을 누르면 그 탭 화면으로 바꾼다. 보드 상세처럼 탭 아래 화면에서는 같은 탭을 눌러도 그 탭의 첫 화면으로 간다.
@@ -16,7 +20,7 @@ export function useTabNavigation() {
   const { pathname } = useLocation();
   return (tab: BottomTab) => {
     const path = TAB_PATHS[tab];
-    if (!path || path === pathname) return;
+    if (path === pathname) return;
     void navigate({ to: path, replace: true });
   };
 }

@@ -1108,6 +1108,94 @@
           }
         }
       }
+    },
+    "/api/v1/rediscovery/cards": {
+      "get": {
+        "tags": ["재발견"],
+        "summary": "재발견 스와이프 큐 조회",
+        "operationId": "getQueue",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RediscoveryCardListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rediscovery/cards/{cardId}/actions": {
+      "post": {
+        "tags": ["재발견"],
+        "summary": "재발견 스와이프 액션",
+        "operationId": "applyRediscoveryAction",
+        "parameters": [
+          {
+            "name": "cardId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RediscoveryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RediscoveryActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rediscovery/report": {
+      "post": {
+        "tags": ["재발견"],
+        "summary": "재발견 세션 완료 리포트 집계",
+        "operationId": "summarize",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RediscoveryReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RediscoveryReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2677,6 +2765,238 @@
           "remainingAttempts",
           "remainingSeconds",
           "verified"
+        ]
+      },
+      "RediscoveryCardResponse": {
+        "type": "object",
+        "description": "재발견 스와이프 카드 응답",
+        "properties": {
+          "cardId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 카드 ID",
+            "example": 1
+          },
+          "shop": {
+            "type": ["string", "null"],
+            "description": "쇼핑몰명 (없으면 null)",
+            "example": "무신사"
+          },
+          "productTitle": {
+            "type": "string",
+            "description": "전체 상품명 (말줄임 처리 없이 원본 전체 반환)",
+            "example": "오버핏 코튼 티셔츠"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 가격 (KRW 원 단위)",
+            "example": 29000
+          },
+          "memo": {
+            "type": ["string", "null"],
+            "description": "한 줄 메모 (없으면 null)",
+            "example": "세일할 때 구매하기"
+          },
+          "imageUrl": {
+            "type": ["string", "null"],
+            "description": "원본 외부 이미지 URL (없으면 null)",
+            "example": "https://image.msscdn.net/images/goods/1234567.jpg"
+          },
+          "imageFileUrl": {
+            "type": ["string", "null"],
+            "description": "자체 저장소 썸네일 Signed URL (imageFileId가 없거나 조회 실패 시 null)",
+            "example": "https://storage.example/signed/thumbnails/2026/11/abc.webp"
+          },
+          "fallbackIcon": {
+            "type": ["string", "null"],
+            "description": "카테고리 대체 아이콘 (없으면 null)",
+            "enum": ["TOP", "PANTS", "SKIRT", "ACCESSORY", "BEAUTY"],
+            "example": "TOP"
+          },
+          "imageStatus": {
+            "type": "string",
+            "description": "이미지 미러링/준비 상태 (NONE | PENDING | READY | FAILED)",
+            "enum": ["NONE", "PENDING", "READY", "FAILED"],
+            "example": "READY"
+          },
+          "link": {
+            "$ref": "#/components/schemas/ProductLinkStatusResponse",
+            "description": "공유 상품 링크 상태 정보"
+          },
+          "tags": {
+            "type": "array",
+            "description": "연결된 해시태그 목록 (기본 태그 우선, ID 오름차순)",
+            "items": {
+              "$ref": "#/components/schemas/TagResponse"
+            }
+          },
+          "savedBoardCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "상품이 담긴 활성 보드 수",
+            "example": 0
+          },
+          "daysElapsed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "마지막 상세 조회·원본 이동·저장 시점부터 경과한 일수 (내림)",
+            "example": 15
+          },
+          "rediscoveryStage": {
+            "type": "integer",
+            "format": "int32",
+            "description": "재발견 단계 (0: 14일, 1: 30일, 2: 90일)",
+            "example": 0
+          }
+        },
+        "required": [
+          "cardId",
+          "productTitle",
+          "price",
+          "imageStatus",
+          "link",
+          "tags",
+          "savedBoardCount",
+          "daysElapsed",
+          "rediscoveryStage"
+        ]
+      },
+      "RediscoveryCardListResponse": {
+        "type": "object",
+        "description": "재발견 스와이프 큐 응답",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "재발견 대상 상품 수",
+            "example": 0
+          },
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RediscoveryCardResponse"
+            }
+          }
+        },
+        "required": ["totalCount", "cards"]
+      },
+      "RediscoveryActionRequest": {
+        "type": "object",
+        "description": "재발견 액션 요청",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "재발견 액션 (KEEP | PURCHASE | DELETE)",
+            "enum": ["KEEP", "PURCHASE", "DELETE"],
+            "example": "KEEP"
+          }
+        },
+        "required": ["action"]
+      },
+      "RediscoveryActionResponse": {
+        "type": "object",
+        "description": "재발견 액션 응답",
+        "properties": {
+          "cardId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 카드 ID",
+            "example": 1
+          },
+          "action": {
+            "type": "string",
+            "description": "재발견 액션 (KEEP | PURCHASE | DELETE)",
+            "enum": ["KEEP", "PURCHASE", "DELETE"],
+            "example": "KEEP"
+          },
+          "affectedBoardCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "반영된 활성 보드 수",
+            "example": 0
+          },
+          "nextRediscoveryDays": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "KEEP 일 때 다음 재발견까지 일수 (30 | 90)",
+            "example": 30
+          }
+        },
+        "required": ["cardId", "action", "affectedBoardCount"]
+      },
+      "RediscoveryReportItem": {
+        "type": "object",
+        "properties": {
+          "cardId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 카드 ID",
+            "example": 1
+          },
+          "action": {
+            "type": "string",
+            "description": "재발견 액션 (KEEP | PURCHASE | DELETE)",
+            "enum": ["KEEP", "PURCHASE", "DELETE"],
+            "example": "KEEP"
+          }
+        },
+        "required": ["cardId", "action"]
+      },
+      "RediscoveryReportRequest": {
+        "type": "object",
+        "description": "재발견 세션 완료 리포트 요청",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RediscoveryReportItem"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "RediscoveryReportResponse": {
+        "type": "object",
+        "description": "재발견 세션 완료 리포트 응답",
+        "properties": {
+          "keepCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "유지 건수",
+            "example": 0
+          },
+          "purchaseCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "구매 완료 건수",
+            "example": 0
+          },
+          "deleteCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "삭제 건수",
+            "example": 0
+          },
+          "deleteTotalPrice": {
+            "type": "integer",
+            "format": "int64",
+            "description": "정리한 위시 금액: 삭제한 상품의 저장 가격 합계 (KRW, 0건이면 0)",
+            "example": 0
+          },
+          "totalProcessedCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "전체 처리 건수",
+            "example": 0
+          }
+        },
+        "required": [
+          "keepCount",
+          "purchaseCount",
+          "deleteCount",
+          "deleteTotalPrice",
+          "totalProcessedCount"
         ]
       }
     },

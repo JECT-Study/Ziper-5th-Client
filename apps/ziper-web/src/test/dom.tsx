@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -18,9 +19,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-export async function render(node: ReactNode) {
+export async function render(node: ReactNode, client?: QueryClient) {
+  if (root) await act(() => root!.unmount());
   root = createRoot(container);
-  await act(() => root!.render(withQuery(node)));
+  await act(() => root!.render(withQuery(node, client)));
   return container;
 }
 
