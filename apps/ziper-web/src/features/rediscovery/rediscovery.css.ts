@@ -2,6 +2,8 @@ import { keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
 import { viewportHeight } from '../../styles/viewport';
 
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
 export const page = style({
   height: viewportHeight,
   maxWidth: 480,
@@ -46,9 +48,20 @@ export const deckDone = style({
 const layer = style({ position: 'absolute', inset: 0 });
 
 // 카드를 잡은 동안 브라우저가 스크롤하지 않게 한다.
-export const topCard = style([layer, { zIndex: 2, touchAction: 'none' }]);
+export const topCard = style([
+  layer,
+  {
+    zIndex: 2,
+    touchAction: 'none',
+    transition: 'transform 240ms ease-out',
+    '@media': { [REDUCED_MOTION]: { transition: 'none' } },
+  },
+]);
 const restore = keyframes({ from: { transform: 'translateX(-120vw) rotate(-11deg)' } });
-export const restoredCard = style({ animation: `${restore} 320ms ease-out` });
+export const restoredCard = style({
+  animation: `${restore} 320ms ease-out`,
+  '@media': { [REDUCED_MOTION]: { animation: 'none' } },
+});
 export const nextCard = style([layer, { zIndex: 1 }]);
 
 const leave = keyframes({
@@ -57,7 +70,13 @@ const leave = keyframes({
 });
 export const exitingCard = style([
   layer,
-  { zIndex: 3, pointerEvents: 'none', animation: `${leave} ease-out forwards` },
+  {
+    zIndex: 3,
+    pointerEvents: 'none',
+    animation: `${leave} var(--duration) ease-out forwards`,
+    // 끝났다는 이벤트로 카드를 지우므로 애니메이션을 없애지 않고 짧게 둔다.
+    '@media': { [REDUCED_MOTION]: { animationDuration: '1ms' } },
+  },
 ]);
 
 export const card = style({

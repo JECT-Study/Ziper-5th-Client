@@ -8,7 +8,7 @@ import { errorMessage, isRejected } from '@ziper/api/http';
 import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@ziper/api/schemas';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { showToast } from '../../components';
-import { saveCompletedToday } from './completed-today';
+import { currentUserId, saveCompletedToday } from './completed-today';
 
 export type SwipeAction = Exclude<RediscoveryActionRequestAction, 'PURCHASE'>;
 export type Decision = { card: RediscoveryCardResponse; action: RediscoveryActionRequestAction };
@@ -33,7 +33,8 @@ export function useRediscoverySession(start: SessionSnapshot) {
   const [index, setIndex] = useState(start.index);
   const [pending, setPending] = useState<Decision | null>(null);
   const [sent, setSent] = useState(start.sent);
-  const [sending, setSending] = useState(0);
+  const [settled, setSettled] = useState(start.index >= start.cards.length);
+  const [userId] = useState(currentUserId);
   const [restored, setRestored] = useState<RediscoveryCardResponse>();
   const [purchasing, setPurchasing] = useState(false);
   const pendingRef = useRef<Decision | null>(null);
@@ -71,18 +72,20 @@ export function useRediscoverySession(start: SessionSnapshot) {
         .finally(() => {
           inFlight.current.delete(request);
           // 화면을 떠난 뒤에 끝나기도 하므로 effect 가 아니라 여기서 기록한다.
-          const done = handled.current === cards.at(-1) && inFlight.current.size === 0;
-          if (done && sentRef.current.length > 0) saveCompletedToday(sentRef.current.length);
-          setSending((count) => count - 1);
+          if (handled.current === cards.at(-1) && inFlight.current.size === 0) {
+            setSettled(true);
+            if (sentRef.current.length > 0 && userId === currentUserId()) {
+              saveCompletedToday(sentRef.current.length);
+            }
+          }
           void queryClient.invalidateQueries({
             predicate: (query) => query.queryKey[0] !== rediscoveryKey,
           });
         });
       inFlight.current.add(request);
-      setSending((count) => count + 1);
       return request;
     },
-    [cards, mutateAsync, queryClient],
+    [cards, userId, mutateAsync, queryClient],
   );
 
   const flush = useCallback(() => {
@@ -153,15 +156,14 @@ export function useRediscoverySession(start: SessionSnapshot) {
   }, [flush]);
 
   const finished = index >= cards.length;
-  const settled = finished && sending === 0;
   const { mutate: requestReport, reset: resetReport } = report;
   useEffect(() => {
-    if (!settled || sent.length === 0) return;
+    if (!finished || !settled || sent.length === 0) return;
     requestReport({
       data: { items: sent.map(({ card, action }) => ({ cardId: card.cardId, action })) },
     });
     return resetReport;
-  }, [settled, sent, requestReport, resetReport]);
+  }, [finished, settled, sent, requestReport, resetReport]);
 
   return {
     card: cards[index],

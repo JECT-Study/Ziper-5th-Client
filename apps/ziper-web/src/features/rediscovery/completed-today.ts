@@ -6,10 +6,11 @@ const KEY = 'ziper:rediscoveryCompleted';
 
 type Completed = { count: number; userId: string | null; date: string };
 
-const today = () => {
+export const currentUserId = () => {
   const token = getAccessToken();
-  return { userId: token && userIdOf(token), date: new Date().toDateString() };
+  return token && userIdOf(token);
 };
+const today = () => ({ userId: currentUserId(), date: new Date().toDateString() });
 
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => {

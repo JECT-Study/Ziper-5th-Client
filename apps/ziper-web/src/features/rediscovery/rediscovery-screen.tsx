@@ -1,7 +1,7 @@
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useGetRediscoveryCards } from '@ziper/api';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, HeaderSub, showToast } from '../../components';
@@ -10,7 +10,8 @@ import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { purchasesEnabled } from '../product-detail/purchases';
 import { RediscoveryCardSkeleton } from './rediscovery-card';
 import { RediscoveryResult, SessionReport } from './rediscovery-result';
-import { SwipeDeck, type Exit } from './swipe-deck';
+import { saveResume, useResume } from './session-resume';
+import { SwipeDeck, useCardExits } from './swipe-deck';
 import { loadGuideSeen, SwipeGuide } from './swipe-guide';
 import {
   useRediscoverySession,
@@ -19,23 +20,10 @@ import {
 } from './use-rediscovery-session';
 import * as styles from './rediscovery.css';
 
-const RESUME_KEY = ['rediscovery-resume'];
-
-/** 구매 완료 목록에 다녀오는 동안 둔 자리. 날이 바뀌면 새로 시작한다. */
-function loadResume(queryClient: QueryClient) {
-  const state = queryClient.getQueryState<SessionSnapshot>(RESUME_KEY);
-  const today = new Date().toDateString();
-  return state && new Date(state.dataUpdatedAt).toDateString() === today ? state.data : undefined;
-}
-
 export function RediscoveryScreen() {
   const { platform, status } = usePlatform();
   const selectTab = useTabNavigation();
-  const queryClient = useQueryClient();
-  const [resume] = useState(() => loadResume(queryClient));
-  useEffect(() => {
-    queryClient.removeQueries({ queryKey: RESUME_KEY });
-  }, [queryClient]);
+  const resume = useResume();
   // 처리 중에 순서가 바뀌지 않도록 다시 불러오지 않는다.
   const query = useGetRediscoveryCards({
     query: {
@@ -103,17 +91,14 @@ function Session({ start }: { start: SessionSnapshot }) {
   const queryClient = useQueryClient();
   const session = useRediscoverySession(start);
   const progress = { position: session.index + 1, total: session.total };
-  const [exits, setExits] = useState<readonly Exit[]>([]);
-  const exitId = useRef(0);
+  const { exits, addExit, removeExit } = useCardExits();
   const [guide, setGuide] = useState(() => !session.finished && !loadGuideSeen());
 
   const closeGuide = useCallback(() => setGuide(false), []);
 
   function openPurchased(resume: SessionSnapshot) {
     showToast('1개 상품을 구매 완료 목록으로 이동했어요', { compact: true });
-    // 보는 화면이 없는 캐시는 5분 뒤 지워지므로 그러지 않게 한다.
-    queryClient.setQueryDefaults(RESUME_KEY, { gcTime: Infinity });
-    queryClient.setQueryData(RESUME_KEY, resume);
+    saveResume(queryClient, resume);
     void navigate({
       to: '/boards/purchased',
       search: { sort: undefined },
@@ -124,8 +109,7 @@ function Session({ start }: { start: SessionSnapshot }) {
   function swipe(action: SwipeAction, from = { x: 0, y: 0 }, speed = 0) {
     const { card } = session;
     if (!card || !session.decide(action)) return;
-    const id = ++exitId.current;
-    setExits((list) => [...list, { id, card, progress, action, from, speed }]);
+    addExit({ card, progress, action, from, speed });
   }
 
   return (
@@ -151,7 +135,7 @@ function Session({ start }: { start: SessionSnapshot }) {
         exits={exits}
         disabled={session.purchasing}
         onSwipe={swipe}
-        onExited={(id) => setExits((list) => list.filter((exit) => exit.id !== id))}
+        onExited={removeExit}
       />
       {guide && <SwipeGuide onClose={closeGuide} />}
       {!session.finished && (

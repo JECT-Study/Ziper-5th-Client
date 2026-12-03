@@ -11,8 +11,8 @@ export const saveGuideSeen = () => localStorage.setItem(KEY, '1');
 export function SwipeGuide({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const close = () => {
-      saveGuideSeen();
       onClose();
+      saveGuideSeen();
     };
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', close);

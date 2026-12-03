@@ -52,6 +52,8 @@ const card = (cardId: number, productTitle: string, price: number, savedBoardCou
 const cards = [card(1, '니트 가디건', 39_000, 2), card(2, '롱 스커트', 27_500)];
 let actions: { cardId: string; action: string }[];
 let reports: unknown[];
+// 응답을 늦출 때만 바꾼다.
+let reply: Promise<void> | undefined;
 
 beforeEach(() => {
   startSession('token');
@@ -60,10 +62,12 @@ beforeEach(() => {
   saveGuideSeen();
   actions = [];
   reports = [];
+  reply = undefined;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
   server.use(
     getGetRediscoveryCardsMockHandler({ totalCount: cards.length, cards }),
     getApplyRediscoveryActionMockHandler(async ({ request, params }) => {
+      await reply;
       const { action } = await request.json();
       actions.push({ cardId: params.cardId, action });
       return { cardId: Number(params.cardId), action, affectedBoardCount: 1 };
@@ -83,6 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   startSession(null);
 });
 
@@ -100,6 +105,20 @@ const reject = () =>
     ),
   );
 
+const signIn = (sub: number) => startSession(`a.${btoa(JSON.stringify({ sub }))}.c`);
+function holdReply() {
+  let release = () => {};
+  reply = new Promise((resolve) => (release = resolve));
+  return release;
+}
+const point = (type: string, clientX: number) =>
+  act(async () => {
+    const target = document.querySelector<HTMLElement>('[class*="topCard"]')!;
+    target.setPointerCapture = () => {};
+    const init = { bubbles: true, isPrimary: true, button: 0, pointerId: 1, clientX };
+    target.dispatchEvent(new PointerEvent(type, init));
+  });
+
 function Completed() {
   return <p>완료 {useCompletedToday() ?? '없음'}</p>;
 }
@@ -109,44 +128,60 @@ async function open(client?: QueryClient) {
   await vi.waitFor(() => expect(text()).toContain('니트 가디건'));
 }
 
-it('sends a decision only after the undo window closes', async () => {
+it('sends a delete only after the undo window closes', async () => {
   await open();
-  expect(progress()).toBe('2개 중 1번째');
   await click('삭제');
   expect(text()).toContain('2개 보드에서 삭제했어요');
   expect(progress()).toBe('2개 중 2번째');
+  await click('되돌리기');
+  expect(progress()).toBe('2개 중 1번째');
+  await wait(4_000);
+  expect(actions).toEqual([]);
+  await click('삭제');
   await wait(2_900);
   expect(actions).toEqual([]);
   await wait(200);
   await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
 });
 
-it('restores the card without sending anything when a delete is undone', async () => {
+it('sends a keep and the delete waiting before it right away', async () => {
   await open();
   await click('삭제');
-  await click('되돌리기');
-  expect(progress()).toBe('2개 중 1번째');
-  await wait(4_000);
-  expect(actions).toEqual([]);
-});
-
-it('sends a keep right away without a notice', async () => {
-  await open();
   await click('유지');
   expect(text()).not.toContain('되돌리기');
-  await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'KEEP' }]));
-});
-
-it('sends the waiting delete as soon as the next card is decided', async () => {
-  await open();
-  await click('삭제');
-  await click('유지');
   await vi.waitFor(() =>
     expect(actions).toEqual([
       { cardId: '1', action: 'DELETE' },
       { cardId: '2', action: 'KEEP' },
     ]),
   );
+});
+
+it.each([
+  [-150, [{ cardId: '1', action: 'DELETE' }]],
+  [150, [{ cardId: '1', action: 'KEEP' }]],
+  [-30, []],
+])('decides by the swipe direction and distance: %ipx', async (distance, expected) => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(343);
+  await open();
+  await point('pointerdown', 200);
+  await point('pointermove', 200 + distance);
+  await point('pointerup', 200 + distance);
+  expect(progress()).toBe(`2개 중 ${expected.length + 1}번째`);
+  await wait(3_100);
+  await vi.waitFor(() => expect(actions).toEqual(expected));
+});
+
+it('does not decide the next card with a drag started on the previous one', async () => {
+  server.use(
+    getGetRediscoveryCardsMockHandler({ totalCount: 3, cards: [...cards, card(3, '코트', 1_000)] }),
+  );
+  await open();
+  await point('pointerdown', 200);
+  await click('유지');
+  await point('pointermove', 20);
+  await point('pointerup', 20);
+  expect(progress()).toBe('3개 중 2번째');
 });
 
 it('sends the waiting decision when the app goes to the background', async () => {
@@ -156,10 +191,9 @@ it('sends the waiting decision when the app goes to the background', async () =>
   await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
 });
 
-it('opens the purchased list and resumes the session from the next card', async () => {
+it('opens the purchased list and resumes from the next card an hour later', async () => {
   const client = createTestQueryClient();
-  await render(<RediscoveryScreen />, client);
-  await vi.waitFor(() => expect(text()).toContain('니트 가디건'));
+  await open(client);
   await click('삭제');
   await click('구매 완료');
   await vi.waitFor(() =>
@@ -167,8 +201,8 @@ it('opens the purchased list and resumes the session from the next card', async 
       expect.objectContaining({ to: '/boards/purchased', state: { fromRediscovery: true } }),
     ),
   );
-  expect(text()).not.toContain('되돌리기');
-
+  await render(<p>구매 완료 목록</p>, client);
+  await wait(3_600_000);
   await render(<RediscoveryScreen />, client);
   expect(text()).toContain('2개 처리 · 구매 1 / 유지 0 / 삭제 1');
   await vi.waitFor(() =>
@@ -184,59 +218,48 @@ it('opens the purchased list and resumes the session from the next card', async 
 });
 
 it('records completion when leaving before the last decision is sent', async () => {
-  let reply = () => {};
-  const replied = new Promise<void>((resolve) => (reply = resolve));
-  server.use(
-    getApplyRediscoveryActionMockHandler(async ({ request, params }) => {
-      await replied;
-      const { action } = await request.json();
-      return { cardId: Number(params.cardId), action, affectedBoardCount: 1 };
-    }),
-  );
+  const release = holdReply();
   const client = createTestQueryClient();
   await open(client);
   await click('유지');
   await click('삭제');
   await render(<Completed />, client);
   expect(text()).toBe('완료 없음');
-  reply();
+  release();
   await vi.waitFor(() => expect(text()).toBe('완료 2'));
 });
 
-it('records completion when the last card is purchased and the session is not resumed', async () => {
+it('does not record completion for another account', async () => {
+  signIn(1);
+  const release = holdReply();
   await open();
   await click('유지');
-  await click('구매 완료');
-  await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
-  await vi.waitFor(() => expect(loadCompletedToday()).toBe(2));
+  await click('유지');
+  signIn(2);
+  release();
+  await vi.waitFor(() => expect(actions).toHaveLength(2));
+  await wait(100);
+  expect(loadCompletedToday()).toBeNull();
 });
 
-it('sends the last delete right away without undo', async () => {
+it.each(['삭제', '구매 완료'])('sends and records the last card right away: %s', async (label) => {
   await open();
   await click('유지');
-  await click('삭제');
+  await click(label);
   expect(text()).not.toContain('되돌리기');
   await vi.waitFor(() => expect(loadCompletedToday()).toBe(2));
-  expect(actions).toHaveLength(2);
 });
 
-it.each([
-  ['an hour later', 3_600_000, '2개 중 2번째'],
-  ['on another day', 86_400_000, '2개 중 1번째'],
-])('resumes only within the day: %s', async (_, ms, expected) => {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'Date'],
-    now: new Date(2026, 10, 1, 9),
-    shouldAdvanceTime: true,
-  });
+it('starts over on another day', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 1, 9) });
   const client = createTestQueryClient();
   await open(client);
   await click('구매 완료');
   await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
   await render(<p>구매 완료 목록</p>, client);
-  await wait(ms);
+  vi.setSystemTime(new Date(2026, 10, 2, 9));
   await render(<RediscoveryScreen />, client);
-  await vi.waitFor(() => expect(progress()).toBe(expected));
+  await vi.waitFor(() => expect(progress()).toBe('2개 중 1번째'));
 });
 
 it.each(['삭제', '구매 완료'])('handles a card once when %s is pressed twice', async (label) => {
@@ -267,7 +290,7 @@ it('reports the session once every decision has been sent', async () => {
   expect(text()).toContain('정리한 위시 금액 39,000원');
   await vi.waitFor(() => expect(reports).toHaveLength(1));
   expect(loadCompletedToday()).toBe(2);
-  startSession(`a.${btoa(JSON.stringify({ sub: 9 }))}.c`);
+  signIn(9);
   expect(loadCompletedToday()).toBeNull();
   await click('홈으로');
   expect(selectTab).toHaveBeenCalledWith('home');
