@@ -1,7 +1,7 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useGetRediscoveryCards } from '@ziper/api';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, HeaderSub, showToast } from '../../components';
@@ -10,11 +10,10 @@ import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { purchasesEnabled } from '../product-detail/purchases';
 import { RediscoveryCardSkeleton } from './rediscovery-card';
 import { RediscoveryResult, SessionReport } from './rediscovery-result';
-import { SwipeDeck } from './swipe-deck';
+import { SwipeDeck, type Exit } from './swipe-deck';
 import { loadGuideSeen, SwipeGuide } from './swipe-guide';
 import {
   useRediscoverySession,
-  type Decision,
   type SessionSnapshot,
   type SwipeAction,
 } from './use-rediscovery-session';
@@ -48,7 +47,7 @@ export function RediscoveryScreen() {
     },
   });
   const cards = query.data?.data.cards;
-  const start = resume ?? (cards?.length ? { cards, index: 0, applied: [] } : null);
+  const start = resume ?? (cards?.length ? { cards, index: 0, sent: [] } : null);
 
   return (
     <main className={styles.page}>
@@ -103,6 +102,9 @@ function Session({ start }: { start: SessionSnapshot }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const session = useRediscoverySession(start);
+  const progress = { position: session.index + 1, total: session.total };
+  const [exits, setExits] = useState<readonly Exit[]>([]);
+  const exitId = useRef(0);
   const [guide, setGuide] = useState(() => !session.finished && !loadGuideSeen());
 
   const closeGuide = useCallback(() => setGuide(false), []);
@@ -119,18 +121,16 @@ function Session({ start }: { start: SessionSnapshot }) {
     });
   }
 
-  const snackbar = session.pending && (
-    <div key={session.pending.card.cardId} className={styles.snackbar} role="status">
-      <span>{describe(session.pending)}</span>
-      <button type="button" className={styles.undoButton} onClick={session.undo}>
-        되돌리기
-      </button>
-    </div>
-  );
+  function swipe(action: SwipeAction, from = { x: 0, y: 0 }, speed = 0) {
+    const { card } = session;
+    if (!card || !session.decide(action)) return;
+    const id = ++exitId.current;
+    setExits((list) => [...list, { id, card, progress, action, from, speed }]);
+  }
 
-  if (session.finished) {
-    return (
-      <div className={styles.body}>
+  return (
+    <div className={styles.body}>
+      {session.finished && (
         <RediscoveryResult
           icon={<img className={styles.completeIcon} src={completeCheck} alt="" />}
           title="오늘의 위시 정리를 마쳤어요"
@@ -142,29 +142,35 @@ function Session({ start }: { start: SessionSnapshot }) {
             deleteTotalPrice={session.deleteTotalPrice}
           />
         </RediscoveryResult>
-        <div className={styles.resultSnackbar}>{snackbar}</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.body}>
+      )}
       <SwipeDeck
-        card={session.card!}
+        card={session.card}
         next={session.next}
-        progress={{ position: session.index + 1, total: session.total }}
+        progress={progress}
+        restored={session.restored}
+        exits={exits}
         disabled={session.purchasing}
-        onDecide={session.decide}
+        onSwipe={swipe}
+        onExited={(id) => setExits((list) => list.filter((exit) => exit.id !== id))}
       />
       {guide && <SwipeGuide onClose={closeGuide} />}
-      <Actions
-        aboveGuide={guide}
-        purchasing={session.purchasing}
-        onDecide={session.decide}
-        onPurchase={() => void session.purchase(openPurchased)}
-      >
-        {snackbar}
-      </Actions>
+      {!session.finished && (
+        <Actions
+          aboveGuide={guide}
+          purchasing={session.purchasing}
+          onDecide={swipe}
+          onPurchase={() => void session.purchase(openPurchased)}
+        >
+          {session.pending && (
+            <div key={session.pending.card.cardId} className={styles.snackbar} role="status">
+              <span>{session.pending.card.savedBoardCount}개 보드에서 삭제했어요</span>
+              <button type="button" className={styles.undoButton} onClick={session.undo}>
+                되돌리기
+              </button>
+            </div>
+          )}
+        </Actions>
+      )}
     </div>
   );
 }
@@ -207,8 +213,4 @@ function Actions({ aboveGuide, purchasing = false, onDecide, onPurchase, childre
       </Button>
     </div>
   );
-}
-
-function describe({ card, action }: Decision) {
-  return `${card.savedBoardCount}개 보드${action === 'DELETE' ? '에서 삭제' : '에 유지'}했어요`;
 }

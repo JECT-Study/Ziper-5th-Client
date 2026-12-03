@@ -121,23 +121,32 @@ it('sends a decision only after the undo window closes', async () => {
   await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
 });
 
-it.each(['삭제', '유지'])(
-  'restores the card without sending anything when %s is undone',
-  async (label) => {
-    await open();
-    await click(label);
-    await click('되돌리기');
-    expect(progress()).toBe('2개 중 1번째');
-    await wait(4_000);
-    expect(actions).toEqual([]);
-  },
-);
+it('restores the card without sending anything when a delete is undone', async () => {
+  await open();
+  await click('삭제');
+  await click('되돌리기');
+  expect(progress()).toBe('2개 중 1번째');
+  await wait(4_000);
+  expect(actions).toEqual([]);
+});
 
-it('sends the waiting decision as soon as the next card is decided', async () => {
+it('sends a keep right away without a notice', async () => {
+  await open();
+  await click('유지');
+  expect(text()).not.toContain('되돌리기');
+  await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'KEEP' }]));
+});
+
+it('sends the waiting delete as soon as the next card is decided', async () => {
   await open();
   await click('삭제');
   await click('유지');
-  await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
+  await vi.waitFor(() =>
+    expect(actions).toEqual([
+      { cardId: '1', action: 'DELETE' },
+      { cardId: '2', action: 'KEEP' },
+    ]),
+  );
 });
 
 it('sends the waiting decision when the app goes to the background', async () => {
@@ -186,8 +195,8 @@ it('records completion when leaving before the last decision is sent', async () 
   );
   const client = createTestQueryClient();
   await open(client);
-  await click('삭제');
   await click('유지');
+  await click('삭제');
   await render(<Completed />, client);
   expect(text()).toBe('완료 없음');
   reply();
@@ -202,13 +211,13 @@ it('records completion when the last card is purchased and the session is not re
   await vi.waitFor(() => expect(loadCompletedToday()).toBe(2));
 });
 
-it('does not record completion when the last decision is undone', async () => {
+it('sends the last delete right away without undo', async () => {
   await open();
-  await click('삭제');
   await click('유지');
-  await click('되돌리기');
-  await wait(4_000);
-  expect(loadCompletedToday()).toBeNull();
+  await click('삭제');
+  expect(text()).not.toContain('되돌리기');
+  await vi.waitFor(() => expect(loadCompletedToday()).toBe(2));
+  expect(actions).toHaveLength(2);
 });
 
 it.each([
@@ -256,9 +265,6 @@ it('reports the session once every decision has been sent', async () => {
   expect(text()).toContain('오늘의 위시 정리를 마쳤어요');
   expect(text()).toContain('2개 처리 · 구매 0 / 유지 1 / 삭제 1');
   expect(text()).toContain('정리한 위시 금액 39,000원');
-  expect(reports).toEqual([]);
-  expect(loadCompletedToday()).toBeNull();
-  await wait(3_000);
   await vi.waitFor(() => expect(reports).toHaveLength(1));
   expect(loadCompletedToday()).toBe(2);
   startSession(`a.${btoa(JSON.stringify({ sub: 9 }))}.c`);

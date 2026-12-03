@@ -1,5 +1,6 @@
 import type { RediscoveryCardResponse } from '@ziper/api/schemas';
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { cx } from '../../components/cx';
 import { RediscoveryCard, type CardProgress } from './rediscovery-card';
 import type { SwipeAction } from './use-rediscovery-session';
 import * as styles from './rediscovery.css';
@@ -9,12 +10,14 @@ const FLICK_VELOCITY = 0.3;
 const FLICK_DISTANCE = 40;
 const DRAG_SLOP = 8;
 const VERTICAL_FOLLOW = 0.25;
+const TILT_DEG_PER_PX = 0.025;
 
 type Pose = { x: number; y: number };
-type Exit = {
+export type Exit = {
   id: number;
   card: RediscoveryCardResponse;
   progress: CardProgress;
+  action: SwipeAction;
   from: Pose;
   speed: number;
 };
@@ -27,21 +30,33 @@ type Drag = {
   samples: { x: number; t: number }[];
 };
 
-const translate = ({ x, y }: Pose) => `translate3d(${x}px, ${y}px, 0)`;
+const toTransform = ({ x, y }: Pose) =>
+  `translate3d(${x}px, ${y}px, 0) rotate(${x * TILT_DEG_PER_PX}deg)`;
 
 type SwipeDeckProps = {
-  card: RediscoveryCardResponse;
+  card?: RediscoveryCardResponse;
   next?: RediscoveryCardResponse;
   progress: CardProgress;
+  /** 되돌린 카드. 나간 쪽에서 다시 들어온다. */
+  restored?: RediscoveryCardResponse;
+  exits: readonly Exit[];
   disabled?: boolean;
-  onDecide: (action: SwipeAction) => void;
+  onSwipe: (action: SwipeAction, from: Pose, speed: number) => void;
+  onExited: (id: number) => void;
 };
 
-export function SwipeDeck({ card, next, progress, disabled, onDecide }: SwipeDeckProps) {
+export function SwipeDeck({
+  card,
+  next,
+  progress,
+  restored,
+  exits,
+  disabled,
+  onSwipe,
+  onExited,
+}: SwipeDeckProps) {
   const top = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
-  const exitId = useRef(0);
-  const [exits, setExits] = useState<Exit[]>([]);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     const element = top.current;
@@ -49,8 +64,9 @@ export function SwipeDeck({ card, next, progress, disabled, onDecide }: SwipeDec
     // 제자리로 돌아가는 중에 다시 잡으면 지금 위치에서 이어서 움직인다.
     const current = getComputedStyle(element).transform;
     const { e: x, f: y } = current === 'none' ? { e: 0, f: 0 } : new DOMMatrix(current);
+    element.style.animation = 'none';
     element.style.transition = 'none';
-    element.style.transform = translate({ x, y });
+    element.style.transform = toTransform({ x, y });
     drag.current = {
       id: event.pointerId,
       startX: event.clientX - x,
@@ -75,7 +91,7 @@ export function SwipeDeck({ card, next, progress, disabled, onDecide }: SwipeDec
     state.pose = { x: dx, y: dy * VERTICAL_FOLLOW };
     state.samples.push({ x: event.clientX, t: event.timeStamp });
     if (state.samples.length > 6) state.samples.shift();
-    element.style.transform = translate(state.pose);
+    element.style.transform = toTransform(state.pose);
   }
 
   function release(event: PointerEvent<HTMLDivElement>) {
@@ -98,11 +114,7 @@ export function SwipeDeck({ card, next, progress, disabled, onDecide }: SwipeDec
       event.type === 'pointerup' &&
       (Math.abs(x) > element.offsetWidth * COMMIT_RATIO || flick)
     ) {
-      setExits((list) => [
-        ...list,
-        { id: ++exitId.current, card, progress, from: state.pose, speed: Math.abs(velocity) },
-      ]);
-      onDecide(x < 0 ? 'DELETE' : 'KEEP');
+      onSwipe(x < 0 ? 'DELETE' : 'KEEP', state.pose, Math.abs(velocity));
       return;
     }
     element.style.transition = 'transform 240ms ease-out';
@@ -110,53 +122,47 @@ export function SwipeDeck({ card, next, progress, disabled, onDecide }: SwipeDec
   }
 
   return (
-    <div className={styles.deck}>
+    <div className={cx(styles.deck, !card && styles.deckDone)}>
       {next && (
         <div key={next.cardId} className={styles.nextCard} aria-hidden>
           <RediscoveryCard card={next} position={progress.position + 1} total={progress.total} />
         </div>
       )}
-      <div
-        key={card.cardId}
-        ref={top}
-        className={styles.topCard}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={release}
-        onPointerCancel={release}
-      >
-        <RediscoveryCard card={card} {...progress} />
-      </div>
+      {card && (
+        <div
+          key={card.cardId}
+          ref={top}
+          className={cx(styles.topCard, card === restored && styles.restoredCard)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={release}
+          onPointerCancel={release}
+        >
+          <RediscoveryCard card={card} {...progress} />
+        </div>
+      )}
       {exits.map((exit) => (
-        <ExitingCard
+        <div
           key={exit.id}
-          exit={exit}
-          onDone={() => setExits((list) => list.filter((item) => item !== exit))}
-        />
+          className={styles.exitingCard}
+          style={exitStyle(exit)}
+          onAnimationEnd={() => onExited(exit.id)}
+          aria-hidden
+        >
+          <RediscoveryCard card={exit.card} {...exit.progress} />
+        </div>
       ))}
     </div>
   );
 }
 
-function ExitingCard({ exit, onDone }: { exit: Exit; onDone: () => void }) {
-  const element = useRef<HTMLDivElement>(null);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useLayoutEffect(() => {
-    const node = element.current!;
-    const to = { x: Math.sign(exit.from.x) * window.innerWidth, y: exit.from.y };
-    const distance = Math.abs(to.x - exit.from.x);
-    const duration = Math.max(160, Math.min(320, distance / Math.max(exit.speed, 1.5)));
-    const animation = node.animate(
-      { transform: [translate(exit.from), translate(to)] },
-      { duration, easing: 'ease-out', fill: 'forwards' },
-    );
-    animation.onfinish = () => done.current();
-    return () => animation.cancel();
-  }, [exit]);
-  return (
-    <div ref={element} className={styles.exitingCard} aria-hidden>
-      <RediscoveryCard card={exit.card} {...exit.progress} />
-    </div>
-  );
+function exitStyle({ action, from, speed }: Exit) {
+  // 기울어진 모서리까지 나가도록 화면보다 조금 더 민다.
+  const x = window.innerWidth * (action === 'DELETE' ? -1.2 : 1.2);
+  const duration = Math.max(180, Math.min(320, Math.abs(x - from.x) / Math.max(speed, 1.5)));
+  return {
+    '--from': toTransform(from),
+    '--to': toTransform({ x, y: from.y }),
+    animationDuration: `${duration}ms`,
+  } as CSSProperties;
 }

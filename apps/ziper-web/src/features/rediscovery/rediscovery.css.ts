@@ -1,4 +1,4 @@
-import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
 import { viewportHeight } from '../../styles/viewport';
 
@@ -11,9 +11,6 @@ export const page = style({
   // 나가는 카드만 자르고, 세로는 safe-area 까지 덮도록 둔다.
   overflowX: 'clip',
 });
-
-// 토스트가 되돌리기와 버튼을 가리지 않게 올린다.
-globalStyle(`body:has(${page})`, { vars: { '--ziper-toast-offset': '194px' } });
 
 export const header = style({
   flexShrink: 0,
@@ -39,12 +36,29 @@ export const deck = style({
   WebkitTouchCallout: 'none',
 });
 
+// 마지막 카드가 나가는 동안 완료 화면 위에 같은 크기(버튼 줄 87px 제외)로 남는다.
+export const deckDone = style({
+  position: 'absolute',
+  inset: '0 0 87px',
+  pointerEvents: 'none',
+});
+
 const layer = style({ position: 'absolute', inset: 0 });
 
 // 카드를 잡은 동안 브라우저가 스크롤하지 않게 한다.
 export const topCard = style([layer, { zIndex: 2, touchAction: 'none' }]);
+const restore = keyframes({ from: { transform: 'translateX(-120vw) rotate(-11deg)' } });
+export const restoredCard = style({ animation: `${restore} 320ms ease-out` });
 export const nextCard = style([layer, { zIndex: 1 }]);
-export const exitingCard = style([layer, { zIndex: 3, pointerEvents: 'none' }]);
+
+const leave = keyframes({
+  from: { transform: 'var(--from)' },
+  to: { transform: 'var(--to)' },
+});
+export const exitingCard = style([
+  layer,
+  { zIndex: 3, pointerEvents: 'none', animation: `${leave} ease-out forwards` },
+]);
 
 export const card = style({
   width: '100%',
@@ -192,14 +206,6 @@ export const undoButton = style({
   ...typography.body2Medium,
 });
 
-// 카드 화면의 알림과 같은 높이
-export const resultSnackbar = style({
-  position: 'absolute',
-  left: 0,
-  right: 0,
-  bottom: 87,
-});
-
 export const result = style({
   flex: 1,
   minHeight: 0,
@@ -287,15 +293,23 @@ export const status = style({
 
 // 사용법. 터치는 아래 카드·버튼이 받는다.
 export const guide = style({
-  position: 'fixed',
+  position: 'absolute',
   inset: 0,
   zIndex: 2,
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  backgroundColor: vars.color.overlay.dimmed,
+  // 시안은 가운데보다 20.5px 아래
+  paddingTop: 41,
   color: vars.color.text.white,
   pointerEvents: 'none',
+  '::before': {
+    content: '',
+    position: 'fixed',
+    inset: 0,
+    zIndex: -1,
+    backgroundColor: vars.color.overlay.dimmed,
+  },
 });
 
 export const guideBody = style({
@@ -333,13 +347,17 @@ export const guideChip = styleVariants({
 });
 
 export const guideHands = style({ display: 'flex', alignItems: 'center', gap: vars.space[8] });
-export const guideHand = style({ fontSize: 41, lineHeight: 1 });
-export const guideHandFaded = style({ fontSize: 24, lineHeight: 1, opacity: 0.35 });
+const hand = style({ lineHeight: 1, textAlign: 'center' });
+export const guideHand = style([hand, { width: 42, fontSize: 41.45 }]);
+export const guideHandFaded = style([hand, { width: 25, fontSize: 24.5, opacity: 0.35 }]);
 
 export const guideLine = style({
   width: 190,
-  height: 1.5,
-  background: `repeating-linear-gradient(to right, ${vars.palette.gray150} 0 5px, transparent 5px 10px)`,
+  height: 1.4,
+  stroke: vars.palette.gray150,
+  strokeWidth: 1.4,
+  strokeLinecap: 'round',
+  strokeDasharray: '3.3 6.43',
 });
 
 export const guideMessage = style({
@@ -348,7 +366,7 @@ export const guideMessage = style({
   alignItems: 'center',
   gap: vars.space[6],
   textAlign: 'center',
-  textShadow: '0 0 6px rgba(0, 0, 0, 0.64)',
+  textShadow: '0 0 12px rgba(0, 0, 0, 0.64), 0 0 4px rgba(0, 0, 0, 0.32)',
 });
 
 export const guideTitle = style({ ...typography.title1Bold, whiteSpace: 'pre-line' });

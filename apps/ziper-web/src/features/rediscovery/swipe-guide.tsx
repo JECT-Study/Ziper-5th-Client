@@ -36,7 +36,9 @@ export function SwipeGuide({ onClose }: { onClose: () => void }) {
           <Icon name="chevron-right-line" />
           <span className={styles.guideChip.keep}>유지</span>
         </div>
-        <span className={styles.guideLine} />
+        <svg className={styles.guideLine} viewBox="0 0 190 1.4" aria-hidden>
+          <path d="M.7 .7H189" />
+        </svg>
         <div className={styles.guideMessage}>
           <strong className={styles.guideTitle}>
             {'「유지」는 오른쪽으로,\n「삭제」는 왼쪽으로 밀어 보세요'}
