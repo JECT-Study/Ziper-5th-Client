@@ -33,7 +33,7 @@ const fallbackIcons = ['TOP', 'PANTS', 'SKIRT', 'ACCESSORY', 'BEAUTY'];
 const enums = {
   CreateProductCardRequest: { fallbackIcon: fallbackIcons, metadataSource: ['CLIENT', 'MANUAL'] },
   UpdateProductCardRequest: { fallbackIcon: fallbackIcons },
-  ProductLinkReportRequest: { status: ['AVAILABLE', 'SOLD_OUT', 'REMOVED', 'UNKNOWN'] },
+  ProductLinkReportRequest: { status: ['AVAILABLE', 'SOLD_OUT', 'REMOVED'] },
 };
 
 const required = {
