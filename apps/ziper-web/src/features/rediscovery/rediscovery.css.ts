@@ -1,0 +1,358 @@
+import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
+import { typography, vars } from '../../styles/theme.css';
+import { viewportHeight } from '../../styles/viewport';
+
+export const page = style({
+  height: viewportHeight,
+  maxWidth: 480,
+  margin: '0 auto',
+  display: 'flex',
+  flexDirection: 'column',
+  // 나가는 카드만 자르고, 세로는 safe-area 까지 덮도록 둔다.
+  overflowX: 'clip',
+});
+
+// 토스트가 되돌리기와 버튼을 가리지 않게 올린다.
+globalStyle(`body:has(${page})`, { vars: { '--ziper-toast-offset': '194px' } });
+
+export const header = style({
+  flexShrink: 0,
+  borderBottom: `1px solid ${vars.color.border.subtle}`,
+});
+
+export const body = style({
+  position: 'relative',
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+});
+
+export const deck = style({
+  position: 'relative',
+  isolation: 'isolate',
+  flex: 1,
+  minHeight: 0,
+  margin: `13px ${vars.space[16]} 0`,
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
+});
+
+const layer = style({ position: 'absolute', inset: 0 });
+
+// 카드를 잡은 동안 브라우저가 스크롤하지 않게 한다.
+export const topCard = style([layer, { zIndex: 2, touchAction: 'none' }]);
+export const nextCard = style([layer, { zIndex: 1 }]);
+export const exitingCard = style([layer, { zIndex: 3, pointerEvents: 'none' }]);
+
+export const card = style({
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[12],
+  padding: vars.space[16],
+  overflow: 'hidden',
+  border: `1px solid ${vars.color.border.subtle}`,
+  borderRadius: vars.radius.l,
+  backgroundColor: vars.palette.gray100,
+});
+
+export const segments = style({
+  flexShrink: 0,
+  display: 'flex',
+  gap: vars.space[4],
+  marginBottom: vars.space[8],
+});
+
+export const segment = style({
+  flex: 1,
+  height: 3,
+  borderRadius: 1.5,
+  backgroundColor: vars.palette.gray300,
+});
+
+export const segmentActive = style({ backgroundColor: vars.palette.lime500 });
+
+export const media = style({
+  position: 'relative',
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  overflow: 'hidden',
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.palette.gray150,
+});
+
+export const photo = style({
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+  pointerEvents: 'none',
+});
+
+export const artwork = style({
+  width: '60%',
+  height: '80%',
+  objectFit: 'contain',
+  pointerEvents: 'none',
+});
+
+export const info = style({ flexShrink: 0 });
+
+export const shop = style({
+  margin: 0,
+  ...typography.body2Medium,
+  color: vars.color.text.default,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+});
+
+const clamp = {
+  display: '-webkit-box',
+  WebkitLineClamp: 2,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
+  overflowWrap: 'anywhere',
+} as const;
+
+export const title = style({
+  margin: 0,
+  ...typography.title2Bold,
+  ...clamp,
+  color: vars.color.text.strong,
+  wordBreak: 'keep-all',
+});
+
+export const price = style({
+  margin: `${vars.space[8]} 0 0`,
+  ...typography.title1Bold,
+  color: vars.color.text.strong,
+});
+
+export const memo = style({
+  flexShrink: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[4],
+  padding: vars.space[12],
+  borderRadius: vars.radius.m,
+  backgroundColor: vars.palette.gray200,
+  ...typography.body3Medium,
+});
+
+export const memoLabel = style({ margin: 0, color: vars.color.text.default });
+export const memoText = style({ margin: 0, ...clamp, color: vars.color.text.strong });
+
+export const actions = style({
+  position: 'relative',
+  flexShrink: 0,
+  display: 'flex',
+  gap: vars.space[8],
+  padding: `28px ${vars.space[16]} 11px`,
+});
+
+// 안내가 덮을 때도 버튼은 밝게 남는다.
+export const actionsAboveGuide = style({ zIndex: 3 });
+
+export const action = style({ flex: 1, minWidth: 0, selectors: { '&&': { padding: 0 } } });
+export const deleteAction = style([
+  action,
+  { selectors: { '&&:not(:disabled)': { color: vars.color.accent.red } } },
+]);
+
+export const snackbar = style({
+  position: 'absolute',
+  left: '50%',
+  bottom: `calc(100% - ${vars.space[16]})`,
+  transform: 'translateX(-50%)',
+  display: 'flex',
+  alignItems: 'center',
+  paddingLeft: vars.space[12],
+  border: `1px solid ${vars.color.border.subtle}`,
+  borderRadius: vars.radius.s,
+  backgroundColor: vars.palette.gray900,
+  color: vars.color.text.white,
+  ...typography.body2Medium,
+  whiteSpace: 'nowrap',
+});
+
+export const undoButton = style({
+  padding: `11px ${vars.space[12]} 11px ${vars.space[10]}`,
+  border: 'none',
+  background: 'none',
+  color: vars.color.text.brand,
+  fontFamily: 'inherit',
+  ...typography.body2Medium,
+});
+
+// 카드 화면의 알림과 같은 높이
+export const resultSnackbar = style({
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 87,
+});
+
+export const result = style({
+  flex: 1,
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  alignItems: 'stretch',
+  gap: vars.space[24],
+  // 시안은 가운데보다 21px 위
+  padding: `${vars.space[16]} ${vars.space[16]} 58px`,
+  overflowY: 'auto',
+  textAlign: 'center',
+});
+
+export const resultHead = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 13,
+});
+
+export const completeIcon = style({ width: 64, height: 64, padding: 2.67 });
+
+export const emptyIcon = style({
+  width: 64,
+  height: 64,
+  display: 'grid',
+  placeItems: 'center',
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.palette.lime50,
+  color: vars.palette.lime800,
+  fontSize: 28,
+});
+
+export const resultTitle = style({
+  margin: 0,
+  ...typography.headline2Bold,
+  color: vars.color.text.strong,
+  whiteSpace: 'pre-line',
+  wordBreak: 'keep-all',
+});
+
+export const emptyText = style({
+  margin: 0,
+  ...typography.body2Medium,
+  color: vars.color.text.default,
+  whiteSpace: 'pre-line',
+});
+
+export const report = style({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: vars.space[6],
+  margin: '0 3px',
+  padding: `${vars.space[20]} ${vars.space[12]}`,
+  borderRadius: vars.radius.l,
+  backgroundColor: vars.palette.gray100,
+});
+
+export const reportCounts = style({
+  margin: 0,
+  ...typography.body3Medium,
+  color: vars.color.text.strong,
+});
+
+export const reportAmount = style({
+  margin: 0,
+  ...typography.title1Bold,
+  color: vars.palette.gray800,
+  wordBreak: 'keep-all',
+});
+
+export const reportPrice = style({ color: vars.palette.lime600, whiteSpace: 'nowrap' });
+
+export const status = style({
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: vars.space[12],
+  ...typography.body2Medium,
+  color: vars.color.text.default,
+});
+
+// 사용법. 터치는 아래 카드·버튼이 받는다.
+export const guide = style({
+  position: 'fixed',
+  inset: 0,
+  zIndex: 2,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: vars.color.overlay.dimmed,
+  color: vars.color.text.white,
+  pointerEvents: 'none',
+});
+
+export const guideBody = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: vars.space[32],
+});
+
+export const guideRow = style({ display: 'flex', alignItems: 'center', gap: vars.space[8] });
+
+const chip = style({
+  padding: `${vars.space[6]} ${vars.space[16]}`,
+  borderRadius: vars.radius.full,
+  ...typography.caption1Bold,
+});
+
+export const guideChip = styleVariants({
+  delete: [
+    chip,
+    {
+      marginRight: vars.space[8],
+      backgroundColor: vars.color.secondary.default,
+      color: vars.color.status.negative,
+    },
+  ],
+  keep: [
+    chip,
+    {
+      marginLeft: vars.space[8],
+      backgroundColor: vars.color.primary.default,
+      color: vars.color.icon.strong,
+    },
+  ],
+});
+
+export const guideHands = style({ display: 'flex', alignItems: 'center', gap: vars.space[8] });
+export const guideHand = style({ fontSize: 41, lineHeight: 1 });
+export const guideHandFaded = style({ fontSize: 24, lineHeight: 1, opacity: 0.35 });
+
+export const guideLine = style({
+  width: 190,
+  height: 1.5,
+  background: `repeating-linear-gradient(to right, ${vars.palette.gray150} 0 5px, transparent 5px 10px)`,
+});
+
+export const guideMessage = style({
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: vars.space[6],
+  textAlign: 'center',
+  textShadow: '0 0 6px rgba(0, 0, 0, 0.64)',
+});
+
+export const guideTitle = style({ ...typography.title1Bold, whiteSpace: 'pre-line' });
+export const guideText = style({
+  ...typography.subtitle1Semibold,
+  color: vars.palette.gray200,
+});

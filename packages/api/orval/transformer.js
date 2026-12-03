@@ -7,6 +7,8 @@ const operationIds = {
   status: 'getEmailVerificationStatus',
   signup: 'signupWithEmail',
   checkAvailability: 'checkNicknameAvailability',
+  getQueue: 'getRediscoveryCards',
+  summarize: 'getRediscoveryReport',
 };
 
 // 스펙은 모두 200 으로 적는다.

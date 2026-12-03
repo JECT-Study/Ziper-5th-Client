@@ -5,6 +5,7 @@ import { usePlatform } from '../../../bridge/provider';
 import { BottomNavigation, HeaderIconButton, HeaderMain, showToast } from '../../../components';
 import { HomeBoards } from '../../../features/board';
 import { RecentProducts, RediscoveryBanner } from '../../../features/home';
+import { useCompletedToday } from '../../../features/rediscovery';
 import { useTabNavigation } from '../../../shared/use-tab-navigation';
 import * as styles from '../../../styles/home.css';
 
@@ -22,6 +23,7 @@ function HomePage() {
   // 내 보드는 보드 수정·삭제 뒤 갱신되는 useGetBoards 를 그대로 쓰고, 여기서는 배너·최근 저장만 쓴다.
   const summary = useGetHomeSummary({ recentLimit: RECENT_LIMIT });
   const data = summary.data?.data;
+  const completed = useCompletedToday();
 
   async function openRegistration() {
     setRegistration('opening');
@@ -37,7 +39,11 @@ function HomePage() {
     <main className={styles.page}>
       <HeaderMain right={<HeaderIconButton icon="bell-line" label="알림" />} />
       <div className={styles.content}>
-        <RediscoveryBanner count={data?.rediscoveryCount} />
+        <RediscoveryBanner
+          count={data?.rediscoveryCount}
+          completed={completed}
+          onOpen={() => selectTab('rediscover')}
+        />
         <HomeBoards />
         <RecentProducts
           products={data?.recentProducts}

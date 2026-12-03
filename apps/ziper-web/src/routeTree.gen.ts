@@ -18,6 +18,7 @@ import { Route as SignupCompleteRouteImport } from './routes/signup/complete'
 import { Route as SignupTermsRouteImport } from './routes/signup/terms'
 import { Route as ApptabsIndexRouteImport } from './routes/_app/(tabs)/index'
 import { Route as ApptabsMyRouteImport } from './routes/_app/(tabs)/my'
+import { Route as ApptabsRediscoverRouteImport } from './routes/_app/(tabs)/rediscover'
 import { Route as AppBoardsBoardIdRouteImport } from './routes/_app/boards/$boardId'
 import { Route as AppBoardsPurchasedRouteImport } from './routes/_app/boards/purchased'
 import { Route as AppProductsCardIdRouteImport } from './routes/_app/products/$cardId'
@@ -70,6 +71,11 @@ const ApptabsMyRoute = ApptabsMyRouteImport.update({
   path: '/my',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const ApptabsRediscoverRoute = ApptabsRediscoverRouteImport.update({
+  id: '/(tabs)/rediscover',
+  path: '/rediscover',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppBoardsBoardIdRoute = AppBoardsBoardIdRouteImport.update({
   id: '/boards/$boardId',
   path: '/boards/$boardId',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/login/': typeof LoginIndexRoute
   '/signup/': typeof SignupIndexRoute
   '/my': typeof ApptabsMyRoute
+  '/rediscover': typeof ApptabsRediscoverRoute
   '/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/boards/purchased': typeof AppBoardsPurchasedRoute
   '/products/$cardId': typeof AppProductsCardIdRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginIndexRoute
   '/signup': typeof SignupIndexRoute
   '/my': typeof ApptabsMyRoute
+  '/rediscover': typeof ApptabsRediscoverRoute
   '/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/boards/purchased': typeof AppBoardsPurchasedRoute
   '/products/$cardId': typeof AppProductsCardIdRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/login/': typeof LoginIndexRoute
   '/signup/': typeof SignupIndexRoute
   '/_app/(tabs)/my': typeof ApptabsMyRoute
+  '/_app/(tabs)/rediscover': typeof ApptabsRediscoverRoute
   '/_app/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/_app/boards/purchased': typeof AppBoardsPurchasedRoute
   '/_app/products/$cardId': typeof AppProductsCardIdRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/login/'
     | '/signup/'
     | '/my'
+    | '/rediscover'
     | '/boards/$boardId'
     | '/boards/purchased'
     | '/products/$cardId'
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/my'
+    | '/rediscover'
     | '/boards/$boardId'
     | '/boards/purchased'
     | '/products/$cardId'
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/login/'
     | '/signup/'
     | '/_app/(tabs)/my'
+    | '/_app/(tabs)/rediscover'
     | '/_app/boards/$boardId'
     | '/_app/boards/purchased'
     | '/_app/products/$cardId'
@@ -290,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApptabsMyRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/(tabs)/rediscover': {
+      id: '/_app/(tabs)/rediscover'
+      path: '/rediscover'
+      fullPath: '/rediscover'
+      preLoaderRoute: typeof ApptabsRediscoverRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/boards/$boardId': {
       id: '/_app/boards/$boardId'
       path: '/boards/$boardId'
@@ -344,6 +363,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteRouteChildren {
   ApptabsMyRoute: typeof ApptabsMyRoute
+  ApptabsRediscoverRoute: typeof ApptabsRediscoverRoute
   AppBoardsBoardIdRoute: typeof AppBoardsBoardIdRoute
   AppBoardsPurchasedRoute: typeof AppBoardsPurchasedRoute
   AppProductsCardIdRoute: typeof AppProductsCardIdRoute
@@ -355,6 +375,7 @@ interface AppRouteRouteChildren {
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   ApptabsMyRoute: ApptabsMyRoute,
+  ApptabsRediscoverRoute: ApptabsRediscoverRoute,
   AppBoardsBoardIdRoute: AppBoardsBoardIdRoute,
   AppBoardsPurchasedRoute: AppBoardsPurchasedRoute,
   AppProductsCardIdRoute: AppProductsCardIdRoute,

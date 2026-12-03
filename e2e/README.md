@@ -39,6 +39,8 @@ pnpm e2e:android e2e/flows/launch.yaml   # 일부만
 
 가상 이메일 계정으로 로그인부터 검증하려면 실행 직전에 `curl -fsS -X POST 'http://127.0.0.1:3011/_reset?auth=email'`로 초기화하고, `e2e/jec23/email-session.yaml`을 지정한다. 구매 중 만료 토스트와 로그인 화면으로 강제 이동하지 않는 동작은 `auth=email&expireSessionOnPurchase=1`로 초기화한 뒤 `e2e/jec23/email-purchase-expiry.yaml`로 확인한다. 상태를 공유하므로 플랫폼·시나리오를 순차 실행한다.
 
+재발견(JEC-21)은 같은 fixture 에 임시 API(JEC-80~82 명세)를 둔다. `_reset?rediscovery=1`이면 재발견 대상 5개, `rediscovery=empty`이면 0개다. `rediscoveryFailure=cards|action|report`와 `rediscoveryFailures=<횟수>`로 해당 요청을 503 으로 실패시킨다. 하단 탭으로 들어가야 한다. `ziper://rediscover` 딥링크는 화면을 쌓으므로 iOS 의 스와이프 뒤로 가기가 카드 스와이프와 겹친다.
+
 ## 실제 쇼핑몰 자동 입력 재검증
 
 `e2e/live/product-extraction.yaml`은 기본 실행과 CI에 포함하지 않는다. 포트 3000에 로그인과 등록에 필요한 Ziper API(쿠키 재발급·규칙·URL 확인·보드 조회)를 제공하는 테스트 환경을 먼저 띄운다. 앱에서 테스트 계정으로 로그인하거나 fixture에서 테스트용 HttpOnly 세션을 제공해야 한다. 시나리오는 앱을 다시 띄운 뒤 로그인된 홈의 ‘상품 추가’로 진입하고 저장은 누르지 않는다. 운영 API와 fixture 사용을 구분해서 기록한다. 상품 페이지는 앱의 WebView가 실제로 로드한다.

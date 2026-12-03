@@ -37,6 +37,11 @@ import type {
   ProductLinkStatusResponse,
   ProductUrlCheckRequest,
   ProductUrlCheckResponse,
+  RediscoveryActionRequest,
+  RediscoveryActionResponse,
+  RediscoveryCardListResponse,
+  RediscoveryReportRequest,
+  RediscoveryReportResponse,
   StatusResponse,
   TagListResponse,
   TagResponse,
@@ -754,6 +759,75 @@ export const getGetEmailVerificationStatusResponseMock = (
     new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
     null,
   ]),
+  ...overrideResponse,
+});
+
+export const getGetRediscoveryCardsResponseMock = (
+  overrideResponse: Partial<Extract<RediscoveryCardListResponse, object>> = {},
+): RediscoveryCardListResponse => ({
+  totalCount: faker.number.int(),
+  cards: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    cardId: faker.number.int(),
+    shop: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    productTitle: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    price: faker.number.int(),
+    memo: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    imageUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    imageFileUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    fallbackIcon: faker.helpers.arrayElement([
+      faker.helpers.arrayElement(['TOP', 'PANTS', 'SKIRT', 'ACCESSORY', 'BEAUTY'] as const),
+      null,
+    ]),
+    imageStatus: faker.helpers.arrayElement(['NONE', 'PENDING', 'READY', 'FAILED'] as const),
+    link: {
+      status: faker.helpers.arrayElement(['AVAILABLE', 'SOLD_OUT', 'REMOVED', 'UNKNOWN'] as const),
+      checkedAt: faker.helpers.arrayElement([
+        new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
+        null,
+      ]),
+      source: faker.helpers.arrayElement([
+        faker.helpers.arrayElement(['SERVER', 'CLIENT'] as const),
+        null,
+      ]),
+    },
+    tags: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+      () => ({
+        tagId: faker.number.int(),
+        title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        isDefault: faker.datatype.boolean(),
+      }),
+    ),
+    savedBoardCount: faker.number.int(),
+    daysElapsed: faker.number.int(),
+    rediscoveryStage: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getApplyRediscoveryActionResponseMock = (
+  overrideResponse: Partial<Extract<RediscoveryActionResponse, object>> = {},
+): RediscoveryActionResponse => ({
+  cardId: faker.number.int(),
+  action: faker.helpers.arrayElement(['KEEP', 'PURCHASE', 'DELETE'] as const),
+  affectedBoardCount: faker.number.int(),
+  nextRediscoveryDays: faker.helpers.arrayElement([faker.number.int(), null]),
+  ...overrideResponse,
+});
+
+export const getGetRediscoveryReportResponseMock = (
+  overrideResponse: Partial<Extract<RediscoveryReportResponse, object>> = {},
+): RediscoveryReportResponse => ({
+  keepCount: faker.number.int(),
+  purchaseCount: faker.number.int(),
+  deleteCount: faker.number.int(),
+  deleteTotalPrice: faker.number.int(),
+  totalProcessedCount: faker.number.int(),
   ...overrideResponse,
 });
 
@@ -1478,6 +1552,80 @@ export const getDeleteTagMockHandler = (
     options,
   );
 };
+
+export const getGetRediscoveryCardsMockHandler = (
+  overrideResponse?:
+    | RediscoveryCardListResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<RediscoveryCardListResponse> | RediscoveryCardListResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/v1/rediscovery/cards',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetRediscoveryCardsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getApplyRediscoveryActionMockHandler = (
+  overrideResponse?:
+    | RediscoveryActionResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ cardId: string }, RediscoveryActionRequest>>[0],
+      ) => Promise<RediscoveryActionResponse> | RediscoveryActionResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ cardId: string }, RediscoveryActionRequest>(
+    '*/api/v1/rediscovery/cards/:cardId/actions',
+    async (
+      info: Parameters<HttpResponseResolver<{ cardId: string }, RediscoveryActionRequest>>[0],
+    ) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getApplyRediscoveryActionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetRediscoveryReportMockHandler = (
+  overrideResponse?:
+    | RediscoveryReportResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, RediscoveryReportRequest>>[0],
+      ) => Promise<RediscoveryReportResponse> | RediscoveryReportResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, RediscoveryReportRequest>(
+    '*/api/v1/rediscovery/report',
+    async (info: Parameters<HttpResponseResolver<PathParams, RediscoveryReportRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetRediscoveryReportResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
 export const getZiperAPIMock = () => [
   getListTagsMockHandler(),
   getCreateTagMockHandler(),
@@ -1510,4 +1658,7 @@ export const getZiperAPIMock = () => [
   getGetBoardProductsMockHandler(),
   getGetEmailVerificationStatusMockHandler(),
   getDeleteTagMockHandler(),
+  getGetRediscoveryCardsMockHandler(),
+  getApplyRediscoveryActionMockHandler(),
+  getGetRediscoveryReportMockHandler(),
 ];

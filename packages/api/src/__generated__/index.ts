@@ -64,6 +64,11 @@ import type {
   ProductLinkStatusResponse,
   ProductUrlCheckRequest,
   ProductUrlCheckResponse,
+  RediscoveryActionRequest,
+  RediscoveryActionResponse,
+  RediscoveryCardListResponse,
+  RediscoveryReportRequest,
+  RediscoveryReportResponse,
   StatusResponse,
   TagListResponse,
   TagResponse,
@@ -77,10 +82,6 @@ import type {
 
 import { http } from '../http';
 import type { ErrorType } from '../http';
-
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
@@ -5107,4 +5108,448 @@ export const useDeleteTag = <TError = ErrorType<unknown>, TContext = unknown>(
   TContext
 > => {
   return useMutation(getDeleteTagMutationOptions(options), queryClient);
+};
+
+export type getRediscoveryCardsResponse200 = {
+  data: RediscoveryCardListResponse;
+  status: 200;
+};
+
+export type getRediscoveryCardsResponseSuccess = getRediscoveryCardsResponse200 & {
+  headers: Headers;
+};
+
+export type getRediscoveryCardsResponse = getRediscoveryCardsResponseSuccess;
+
+export const getGetRediscoveryCardsUrl = () => {
+  return `/api/v1/rediscovery/cards`;
+};
+
+/**
+ * @summary 재발견 스와이프 큐 조회
+ */
+export const getRediscoveryCards = async (
+  options?: Parameters<typeof http>[1],
+): Promise<getRediscoveryCardsResponse> => {
+  return http<getRediscoveryCardsResponse>(getGetRediscoveryCardsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetRediscoveryCardsQueryKey = () => {
+  return [`/api/v1/rediscovery/cards`] as const;
+};
+
+export const getGetRediscoveryCardsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>>;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRediscoveryCardsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRediscoveryCards>>> = ({ signal }) =>
+    getRediscoveryCards({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRediscoveryCards>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetRediscoveryCardsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRediscoveryCards>>
+>;
+export type GetRediscoveryCardsQueryError = ErrorType<unknown>;
+
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCards<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRediscoveryCards>>,
+          TError,
+          Awaited<ReturnType<typeof getRediscoveryCards>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCards<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRediscoveryCards>>,
+          TError,
+          Awaited<ReturnType<typeof getRediscoveryCards>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCards<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCards<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetRediscoveryCardsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/** @summary 재발견 스와이프 큐 조회 */
+export const prefetchGetRediscoveryCardsQuery = async <
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetRediscoveryCardsQueryOptions(options);
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetRediscoveryCardsSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRediscoveryCardsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRediscoveryCards>>> = ({ signal }) =>
+    getRediscoveryCards({ signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & {
+    throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never };
+  };
+};
+
+export type GetRediscoveryCardsSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRediscoveryCards>>
+>;
+export type GetRediscoveryCardsSuspenseQueryError = ErrorType<unknown>;
+
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCardsSuspense<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCardsSuspense<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCardsSuspense<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/** @summary 재발견 스와이프 큐 조회 */
+export function useGetRediscoveryCardsSuspense<
+  TData = Awaited<ReturnType<typeof getRediscoveryCards>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRediscoveryCards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetRediscoveryCardsSuspenseQueryOptions(options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type applyRediscoveryActionResponse200 = {
+  data: RediscoveryActionResponse;
+  status: 200;
+};
+
+export type applyRediscoveryActionResponseSuccess = applyRediscoveryActionResponse200 & {
+  headers: Headers;
+};
+
+export type applyRediscoveryActionResponse = applyRediscoveryActionResponseSuccess;
+
+export const getApplyRediscoveryActionUrl = (cardId: number) => {
+  return `/api/v1/rediscovery/cards/${encodeURIComponent(String(cardId))}/actions`;
+};
+
+/**
+ * @summary 재발견 스와이프 액션
+ */
+export const applyRediscoveryAction = async (
+  cardId: number,
+  rediscoveryActionRequest: RediscoveryActionRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<applyRediscoveryActionResponse> => {
+  return http<applyRediscoveryActionResponse>(getApplyRediscoveryActionUrl(cardId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rediscoveryActionRequest),
+  });
+};
+
+export const getApplyRediscoveryActionMutationKey = () => ['applyRediscoveryAction'] as const;
+
+export const getApplyRediscoveryActionMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof applyRediscoveryAction>>,
+    TError,
+    ApplyRediscoveryActionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof applyRediscoveryAction>>,
+  TError,
+  ApplyRediscoveryActionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getApplyRediscoveryActionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof applyRediscoveryAction>>,
+    ApplyRediscoveryActionMutationVariables
+  > = (props) => {
+    const { cardId, data } = props ?? {};
+
+    return applyRediscoveryAction(cardId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApplyRediscoveryActionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof applyRediscoveryAction>>
+>;
+export type ApplyRediscoveryActionMutationBody = RediscoveryActionRequest;
+export type ApplyRediscoveryActionMutationError = ErrorType<unknown>;
+export type ApplyRediscoveryActionMutationVariables = {
+  cardId: number;
+  data: RediscoveryActionRequest;
+};
+
+/** @summary 재발견 스와이프 액션 */
+export const useApplyRediscoveryAction = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof applyRediscoveryAction>>,
+      TError,
+      ApplyRediscoveryActionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof applyRediscoveryAction>>,
+  TError,
+  ApplyRediscoveryActionMutationVariables,
+  TContext
+> => {
+  return useMutation(getApplyRediscoveryActionMutationOptions(options), queryClient);
+};
+
+export type getRediscoveryReportResponse200 = {
+  data: RediscoveryReportResponse;
+  status: 200;
+};
+
+export type getRediscoveryReportResponseSuccess = getRediscoveryReportResponse200 & {
+  headers: Headers;
+};
+
+export type getRediscoveryReportResponse = getRediscoveryReportResponseSuccess;
+
+export const getGetRediscoveryReportUrl = () => {
+  return `/api/v1/rediscovery/report`;
+};
+
+/**
+ * @summary 재발견 세션 완료 리포트 집계
+ */
+export const getRediscoveryReport = async (
+  rediscoveryReportRequest: RediscoveryReportRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<getRediscoveryReportResponse> => {
+  return http<getRediscoveryReportResponse>(getGetRediscoveryReportUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rediscoveryReportRequest),
+  });
+};
+
+export const getGetRediscoveryReportMutationKey = () => ['getRediscoveryReport'] as const;
+
+export const getGetRediscoveryReportMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof getRediscoveryReport>>,
+    TError,
+    GetRediscoveryReportMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof getRediscoveryReport>>,
+  TError,
+  GetRediscoveryReportMutationVariables,
+  TContext
+> => {
+  const mutationKey = getGetRediscoveryReportMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof getRediscoveryReport>>,
+    GetRediscoveryReportMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return getRediscoveryReport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GetRediscoveryReportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof getRediscoveryReport>>
+>;
+export type GetRediscoveryReportMutationBody = RediscoveryReportRequest;
+export type GetRediscoveryReportMutationError = ErrorType<unknown>;
+export type GetRediscoveryReportMutationVariables = { data: RediscoveryReportRequest };
+
+/** @summary 재발견 세션 완료 리포트 집계 */
+export const useGetRediscoveryReport = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof getRediscoveryReport>>,
+      TError,
+      GetRediscoveryReportMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof getRediscoveryReport>>,
+  TError,
+  GetRediscoveryReportMutationVariables,
+  TContext
+> => {
+  return useMutation(getGetRediscoveryReportMutationOptions(options), queryClient);
 };
