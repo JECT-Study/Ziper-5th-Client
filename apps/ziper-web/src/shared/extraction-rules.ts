@@ -2,7 +2,7 @@ import { getExtractionRules } from '@ziper/api';
 import { ApiError } from '@ziper/api/http';
 import { productExtractionRules, type Shops } from '@ziper/product-extraction/schema';
 
-const rulesKey = 'ziper.product-extraction-rules.v1';
+const rulesKey = 'ziper.product-extraction-rules.v2';
 // 서버는 5분이 지나면 다시 확인하도록 요구한다.
 const maxRulesAge = 5 * 60 * 1_000;
 const rulesTimeoutMs = 2_000;

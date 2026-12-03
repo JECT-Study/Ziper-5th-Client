@@ -7,7 +7,7 @@ import {
   isProductExtractionURL,
 } from '@ziper/product-extraction/link';
 import { useEffect } from 'react';
-import { extractionRules } from './extraction-rules';
+import { extractionRules } from '../../shared/extraction-rules';
 
 export type ExtractProduct = (
   input: Input<'extractProductV1'>,
@@ -20,8 +20,10 @@ export type ProductLookup =
   | { status: 'ready'; url: string; shop: string; product?: ProductPreview }
   | { status: 'duplicate' | 'unsupported' | 'auth-required' };
 
-async function checkLink(url: string, signal: AbortSignal): Promise<ProductLookup> {
+/** 서버는 앱 전용·제휴 주소를 같은 상품으로 보지 않으므로 상품 주소로 바꿔 보낸다. */
+async function checkLink(link: string, signal: AbortSignal): Promise<ProductLookup> {
   try {
+    const url = canonicalProductExtractionURL(link) ?? link;
     const { data } = await checkUrl({ url }, { signal });
     if (data.existingCardId != null) return { status: 'duplicate' };
     return { status: 'ready', url: data.canonicalUrl, shop: data.shop ?? '' };
@@ -44,10 +46,7 @@ export async function lookupProduct(
   const shops = await extractionRules(signal);
   const metadata = shops.length ? await extract({ url, shops }, signal).catch(() => null) : null;
   signal.throwIfAborted();
-  const lookup = await checkLink(
-    metadata?.url ?? canonicalProductExtractionURL(url) ?? url,
-    signal,
-  );
+  const lookup = await checkLink(metadata?.url ?? url, signal);
   const extractedURL = metadata && canonicalProductExtractionURL(metadata.url);
   if (
     lookup.status !== 'ready' ||
