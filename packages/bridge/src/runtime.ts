@@ -498,6 +498,16 @@ export function createPlatform(runtime: Runtime, web: WebServices) {
         timeoutMs: productExtractionMaxDuration(input.url) + 1_000,
       });
     },
+    async checkProductStatus(input: Input<'checkProductStatusV1'>, signal: AbortSignal) {
+      check();
+      await runtime.initialize();
+      check();
+      if (!runtime.supports(capability.productStatus, 'checkProductStatusV1')) return null;
+      return runtime.invoke('checkProductStatusV1', input, {
+        signal,
+        timeoutMs: productExtractionMaxDuration(input.url) + 1_000,
+      });
+    },
     incomingShare: {
       read() {
         return fallback(

@@ -14,6 +14,7 @@ import { ProductEditForm, type EditRecovery } from './product-edit-form';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { productRejection, readErrorCode, type ProductErrorCode } from './product-errors';
 import { purchaseProduct, purchasesEnabled } from './purchases';
+import { useLinkStatusCheck, type CheckProductStatus } from './use-link-status-check';
 import * as styles from './product-detail.css';
 
 const won = new Intl.NumberFormat('ko-KR');
@@ -39,6 +40,7 @@ export function ProductDetailScreen({
   fromPurchasedList = false,
   openExternal,
   platformReady = true,
+  checkStatus = null,
 }: {
   cardId: string;
   onBack?: () => void | Promise<unknown>;
@@ -46,6 +48,7 @@ export function ProductDetailScreen({
   fromPurchasedList?: boolean;
   openExternal: (url: string) => Promise<void>;
   platformReady?: boolean;
+  checkStatus?: CheckProductStatus | null;
 }) {
   const [view, setView] = useState<'detail' | 'menu' | 'edit' | 'confirm'>('detail');
   const [pending, setPending] = useState<
@@ -121,6 +124,10 @@ export function ProductDetailScreen({
   }, [authReadFailed]);
   const canPurchase = purchasesEnabled && product?.status === 'PLANNED';
   const removed = product?.link.status === 'REMOVED';
+  useLinkStatusCheck(product, checkStatus, (link) => {
+    updateProduct((current) => ({ ...current, link }));
+    invalidateOthers();
+  });
 
   useEffect(() => {
     alive.current = true;

@@ -11,6 +11,9 @@ export const sampleSource = String.raw`
     if (!window.ReactNativeWebView?.postMessage || !document.head) return false;
     if (/^(just a moment|attention required|access denied|403 forbidden|보안 확인 중)/i.test(document.title) ||
       document.querySelector('#challenge-form')) return true;
+    // Ably moves a discontinued product to its home page in the same document.
+    if (statusOnly && location.pathname !== new URL(statusURL).pathname) return true;
+    if (statusOnly && missing()) return reportStatus('REMOVED');
     const entities = [...document.querySelectorAll('script[type="application/ld+json"]')]
       .slice(0, 16).flatMap((element) => parse(element.textContent) ?? [])
       .flatMap((entry) => property(entry, '@graph') ?? entry);
@@ -139,6 +142,19 @@ export const sampleSource = String.raw`
         return candidates;
       } catch { return []; }
     };
+    if (statusOnly) {
+      // A closed Zigzag record can still back a visible page, so it proves nothing by itself.
+      if (zigzag?.closed) return reportStatus(null);
+      const meta = usePageTags && (!ablyId || retailerIds.length)
+        ? document.querySelector('meta[property="product:availability"]')?.content : null;
+      const found = new Set([
+        ...(rule.fields.availability ?? []).flatMap(values),
+        (musinsaPdp(nextData) ?? zigzag)?.sale,
+        meta,
+      ].map(statusOf).filter(Boolean));
+      // Conflicting sources mean the page can't be trusted yet.
+      return reportStatus(found.size === 1 ? [...found][0] : null);
+    }
     const first = (rules, convert) => {
       for (const selector of rules) {
         for (const raw of values(selector)) {

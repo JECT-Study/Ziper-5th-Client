@@ -12,12 +12,17 @@ import {
   shortLinkShop,
   type Shop,
 } from '@ziper/product-extraction/link';
-import { productDocumentURL, readProductMessage } from '@ziper/product-extraction/message';
-import { productScanScript } from '@ziper/product-extraction/scanner';
-import type { ProductMetadata, Shops } from '@ziper/product-extraction/schema';
+import {
+  productDocumentURL,
+  readProductMessage,
+  readProductStatusMessage,
+  type ProductMessage,
+  type ProductMessageContext,
+} from '@ziper/product-extraction/message';
+import { productScanScript, productStatusScript } from '@ziper/product-extraction/scanner';
+import type { ProductMetadata, ProductStatus, Shops } from '@ziper/product-extraction/schema';
 
 type Request = { url: string; shops: Shops };
-type Metadata = ProductMetadata | null;
 export type LoadError = { url: string; code: number; domain?: string };
 
 const appFallbackGraceMs = 2_000;
@@ -32,7 +37,7 @@ function isTransientLoadError({ code, domain }: LoadError, platform: string) {
 }
 
 // Preserve one snapshot, not a mix of fields from different samples.
-function addsOrChangesFields(sample: ProductMetadata, previous: Metadata | undefined) {
+function addsOrChangesFields(sample: ProductMetadata, previous: ProductMetadata | null) {
   return (
     !previous ||
     (sample.name !== '' && sample.name !== previous.name) ||
@@ -41,13 +46,38 @@ function addsOrChangesFields(sample: ProductMetadata, previous: Metadata | undef
   );
 }
 
-type Deferred = { data: string; origin: string; metadata: ProductMetadata };
+/** What a job reads from the page. */
+export interface PageReader<T> {
+  script(shops: Shops, timeout: number): string;
+  read(data: string, context: ProductMessageContext): ProductMessage<T> | null;
+  /** Whether a partial sample should replace the previous one. */
+  improves(sample: T, previous: T | null): boolean;
+  /** The result when the shop answers that the product page doesn't exist. */
+  readonly gone: T | null;
+}
+
+export const metadataReader: PageReader<ProductMetadata> = {
+  script: productScanScript,
+  read: readProductMessage,
+  improves: addsOrChangesFields,
+  gone: null,
+};
+
+export const statusReader: PageReader<ProductStatus> = {
+  script: productStatusScript,
+  read: readProductStatusMessage,
+  improves: (sample, previous) => sample !== previous,
+  gone: 'REMOVED',
+};
+
+type Deferred<T> = { data: string; origin: string; value: T };
 
 /** Messages from a document whose navigation isn't reported yet, newest four documents. */
-class DeferredMessages {
-  private readonly byDocument = new Map<string, Deferred>();
-  keep(documentURL: string, message: Deferred) {
-    if (!addsOrChangesFields(message.metadata, this.byDocument.get(documentURL)?.metadata)) return;
+class DeferredMessages<T> {
+  private readonly byDocument = new Map<string, Deferred<T>>();
+  constructor(private readonly improves: PageReader<T>['improves']) {}
+  keep(documentURL: string, message: Deferred<T>) {
+    if (!this.improves(message.value, this.byDocument.get(documentURL)?.value ?? null)) return;
     this.byDocument.delete(documentURL);
     this.byDocument.set(documentURL, message);
     const oldest = this.byDocument.keys().next().value;
@@ -63,7 +93,22 @@ class DeferredMessages {
   }
 }
 
-export type ExtractionView = { job: ExtractionJob; url: string; version: number };
+/** A job whose result type doesn't matter to the WebView that feeds it. */
+export type AnyExtractionJob = Pick<
+  ExtractionJob<unknown>,
+  | 'script'
+  | 'isCurrent'
+  | 'allowNavigation'
+  | 'loadStarted'
+  | 'loaded'
+  | 'shouldInjectEarly'
+  | 'readMessage'
+  | 'loadFailed'
+  | 'httpFailed'
+  | 'rendererGone'
+  | 'finish'
+>;
+export type ExtractionView = { job: AnyExtractionJob; url: string; version: number };
 
 /** The hook that renders the hidden WebView for the job's current source. */
 export type ExtractionHost = {
@@ -75,13 +120,13 @@ export type ExtractionHost = {
  * Loads one supported product link in the hidden WebView and resolves with the best snapshot.
  * WebView events are forwarded here only while `isCurrent(version)` holds for their view.
  */
-export class ExtractionJob {
+export class ExtractionJob<T> {
   readonly script: string;
   sourceURL: string;
   pageURL: string;
   sourceVersion = 0;
   private injectedAtURL: string | null = null;
-  private best: Metadata = null;
+  private best: T | null = null;
   private done = false;
   private expectedProduct: string | null;
   private readonly shortLink: Shop | undefined;
@@ -96,11 +141,12 @@ export class ExtractionJob {
   private appFallback: ReturnType<typeof setTimeout> | undefined;
   private webProductStarted = false;
   private retriedLoad = false;
-  private readonly deferred = new DeferredMessages();
-  private resolve: (result: Metadata) => void = () => {};
+  private readonly deferred: DeferredMessages<T>;
+  private resolve: (result: T | null) => void = () => {};
 
   constructor(
     private readonly request: Request,
+    private readonly reader: PageReader<T>,
     private readonly host: ExtractionHost,
     private readonly platform: string = Platform.OS,
   ) {
@@ -110,11 +156,12 @@ export class ExtractionJob {
     this.shortLink = shortLinkShop(request.url);
     this.sourceHost = new URL(request.url).hostname;
     this.maxDuration = productExtractionMaxDuration(request.url);
-    this.script = productScanScript(request.shops, this.maxDuration);
+    this.script = reader.script(request.shops, this.maxDuration);
+    this.deferred = new DeferredMessages(reader.improves);
   }
 
   /** The caller must have finished any previous job and checked the URL. */
-  start(): Promise<Metadata> {
+  start(): Promise<T | null> {
     return new Promise((resolve) => {
       this.resolve = resolve;
       this.sourceVersion = this.host.nextVersion();
@@ -127,7 +174,7 @@ export class ExtractionJob {
     return !this.done && version === this.sourceVersion;
   }
 
-  finish(result: Metadata) {
+  finish(result: T | null) {
     if (this.done) return;
     this.done = true;
     clearTimeout(this.timer);
@@ -202,17 +249,17 @@ export class ExtractionJob {
     if (this.done) return;
     const { shops } = this.request;
     const requestedURL = this.expectedProduct ?? this.sourceURL;
-    const result = readProductMessage(data, { origin, pageURL: this.pageURL, shops, requestedURL });
+    const result = this.reader.read(data, { origin, pageURL: this.pageURL, shops, requestedURL });
     if (!result) {
-      const candidate = readProductMessage(data, { origin, pageURL: null, shops, requestedURL });
+      const candidate = this.reader.read(data, { origin, pageURL: null, shops, requestedURL });
       if (candidate && this.canLoad(candidate.documentURL))
-        this.deferred.keep(candidate.documentURL, { data, origin, metadata: candidate.metadata });
+        this.deferred.keep(candidate.documentURL, { data, origin, value: candidate.value });
       return;
     }
     // A previously committed document can still report a partial snapshot during redirect.
-    const { metadata, complete } = result;
-    if (complete) return this.finish(metadata);
-    if (addsOrChangesFields(metadata, this.best)) this.best = metadata;
+    const { value, complete } = result;
+    if (complete) return this.finish(value);
+    if (this.reader.improves(value, this.best)) this.best = value;
   }
 
   loadFailed(error: LoadError) {
@@ -225,6 +272,8 @@ export class ExtractionJob {
   httpFailed(url: string, status: number) {
     // Gateway failures can be transient; never retry denial or rate limiting.
     if (url && (status === 502 || status === 504)) this.retryProductPage(url);
+    else if ((status === 404 || status === 410) && url && this.isRequestedPage(url))
+      this.finish(this.reader.gone);
     else this.finish(null);
   }
 
@@ -248,6 +297,10 @@ export class ExtractionJob {
     this.best = null;
     const deferred = this.deferred.take(key);
     if (deferred) this.readMessage(deferred.data, deferred.origin);
+  }
+
+  private isRequestedPage(url: string) {
+    return this.expectedProduct !== null && this.isExpectedProductPage(url);
   }
 
   /** The web page of the expected product itself, not a short link or app address. */

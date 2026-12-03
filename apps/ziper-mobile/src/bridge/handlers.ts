@@ -34,6 +34,7 @@ export type HostServices = Readonly<{
   shareInbox?: Pick<ShareInbox, 'read' | 'dismiss'>;
   extraction?: {
     run(input: Input<'extractProductV1'>): Promise<Output<'extractProductV1'>>;
+    checkStatus(input: Input<'checkProductStatusV1'>): Promise<Output<'checkProductStatusV1'>>;
     cancel(): void;
   };
 }>;
@@ -165,6 +166,13 @@ const features: readonly Feature[] = [
           return scope.live() ? success(extracted) : failure('PERMISSION_DENIED');
         },
         capability.productExtraction,
+      ],
+      checkProductStatusV1: [
+        async (input, scope) => {
+          const status = await scope.host.extraction!.checkStatus(input);
+          return scope.live() ? success(status) : failure('PERMISSION_DENIED');
+        },
+        capability.productStatus,
       ],
     },
   },

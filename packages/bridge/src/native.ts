@@ -41,6 +41,10 @@ export const nativeBridge = bridge({
     input: methods.extractProductV1.input,
     output: resultSchema(methods.extractProductV1.output),
   }),
+  checkProductStatusV1: delegate({
+    input: methods.checkProductStatusV1.input,
+    output: resultSchema(methods.checkProductStatusV1.output),
+  }),
   shareReadV1: delegate({ output: resultSchema(methods.shareReadV1.output) }),
   shareDismissV1: delegate({
     input: methods.shareDismissV1.input,

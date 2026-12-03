@@ -152,6 +152,13 @@ it('keeps a cold-start share across native screens and only lets the focused scr
   expect(await product.shareReadV1()).toEqual(success(null));
 });
 
+it('offers the sale status check on every screen', async () => {
+  await renderRouter(routes, { initialUrl: '/' });
+  expect(await mockWebView.delegate!.getBridgeInfoV1()).toMatchObject({
+    value: { capabilities: expect.arrayContaining([capability.productStatus]) },
+  });
+});
+
 it('advertises product extraction and runs it through the screen bridge', async () => {
   await renderRouter(routes, { initialUrl: '/products/new' });
   const page = mockWebView.delegate!;
