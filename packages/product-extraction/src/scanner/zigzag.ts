@@ -30,7 +30,6 @@ export const zigzagSource = String.raw`
       return {
         name: typeof product.name === 'string' ? product.name : '',
         closed: product.sales_status === 'CLOSED',
-        sale: product.sales_status,
         displayedPrice,
         blocksLegacyPrice,
         price: displayedPrice ?? (foreignCurrency || blocksLegacyPrice ? null : legacyPrice),

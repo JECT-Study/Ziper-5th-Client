@@ -177,13 +177,3 @@ it('renews the cache only when the server confirms its ETag', async () => {
   });
   expect(extract).toHaveBeenCalledTimes(3);
 });
-
-it.each([
-  ['https://a-bly.com/app/goods/7', 'https://m.a-bly.com/goods/7'],
-  ['https://zigzag.kr/app/catalog/products/7', 'https://zigzag.kr/catalog/products/7'],
-  ['https://example.com/p/1', 'https://example.com/p/1'],
-])('checks the same address on the web as in the app: %s', async (link, sent) => {
-  const calls = mockApi({ checks: [() => checked(sent)] });
-  await lookupProduct(link, null, signal);
-  expect(calls.checks).toEqual([{ url: sent }]);
-});

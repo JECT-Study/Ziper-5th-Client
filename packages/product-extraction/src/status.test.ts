@@ -10,10 +10,14 @@ const shop = (hosts: string[], availability: string[] = []): Shops[number] => ({
   imageHosts: [],
   imageStrategy: 'SERVER_MIRROR',
 });
+// The server's current rules.
 const shops: Shops = [
   shop(['www.musinsa.com'], ['ldjson:offers.availability']),
-  shop(['m.a-bly.com']),
-  shop(['zigzag.kr']),
+  shop(['m.a-bly.com'], ['ldjson:offers.availability']),
+  shop(
+    ['zigzag.kr'],
+    ['ldjson:offers.availability', 'json:__NEXT_DATA__.props.pageProps.product.sales_status'],
+  ),
 ];
 const musinsa = 'https://www.musinsa.com/products/7';
 const ably = 'https://m.a-bly.com/goods/7';
@@ -59,6 +63,11 @@ const zigzagDetail = (sales_status: string) =>
       },
     },
   });
+const zigzagRule = (sales_status: string) =>
+  nextData({
+    query: { catalog_product_id: '7' },
+    props: { pageProps: { product: { id: '7', sales_status } } },
+  });
 const ablyDetail = (availability: string, id = '7') =>
   meta('og:url', ably) +
   meta('product:retailer_item_id', id) +
@@ -93,21 +102,20 @@ it.each([
   ['server rule, on sale', musinsa, ld('https://schema.org/InStock'), 'AVAILABLE'],
   ['server rule, sold out', musinsa, ld('https://schema.org/OutOfStock'), 'SOLD_OUT'],
   ['another product’s server rule', musinsa, ld('https://schema.org/OutOfStock', '8'), null],
-  ['Musinsa record', musinsa, musinsaDetail('STOP_SALE'), 'SOLD_OUT'],
-  ['Musinsa tag', musinsa, meta('product:availability', '재고없음'), 'SOLD_OUT'],
+  ['Zigzag server rule, on sale', zigzag, zigzagRule('ON_SALE'), 'AVAILABLE'],
+  ['Zigzag server rule, sold out', zigzag, zigzagRule('SOLD_OUT'), 'SOLD_OUT'],
+  ['Zigzag server rule, closed', zigzag, zigzagRule('CLOSED'), null],
   [
-    'conflicting sources',
-    musinsa,
-    ld('https://schema.org/InStock') + musinsaDetail('SOLDOUT'),
+    'conflicting server rules',
+    zigzag,
+    ld('https://schema.org/InStock') + zigzagRule('SOLD_OUT'),
     null,
   ],
-  ['unknown word', musinsa, musinsaDetail('RESERVED'), null],
-  ['Zigzag on sale', zigzag, zigzagDetail('ON_SALE'), 'AVAILABLE'],
-  ['Zigzag sold out', zigzag, zigzagDetail('SOLD_OUT'), 'SOLD_OUT'],
-  ['Zigzag closed record alone', zigzag, zigzagDetail('CLOSED'), null],
-  ['Ably on sale', ably, ablyDetail('in stock'), 'AVAILABLE'],
-  ['Ably sold out', ably, ablyDetail('out of stock'), 'SOLD_OUT'],
-  ['Ably tag for another product', ably, ablyDetail('out of stock', '8'), null],
+  // Places the server rules don't name are left alone.
+  ['Musinsa record', musinsa, musinsaDetail('STOP_SALE'), null],
+  ['Musinsa tag', musinsa, meta('product:availability', '재고없음'), null],
+  ['Zigzag record', zigzag, zigzagDetail('SOLD_OUT'), null],
+  ['Ably tag', ably, ablyDetail('out of stock'), null],
   ['no information', ably, '', null],
 ])('reads %s', (_, url, head, status) => {
   const page = open(url, head);
@@ -115,45 +123,30 @@ it.each([
   expect(page.read()).toBe(status);
 });
 
-it.each([
-  [musinsa, '상품 정보를 찾을 수 없습니다.'],
-  [ably, '존재하지 않는 상품입니다.'],
-  [zigzag, '존재하지 않는 상품입니다'],
-])('reads the missing-product notice on %s', (url, notice) => {
-  const gone = open(url, '', `<p>${notice}</p>`);
+it('leaves a missing-product notice and the Ably alert to the HTTP status', () => {
+  const notice = open(zigzag, '', '<p>존재하지 않는 상품입니다</p>');
   vi.advanceTimersByTime(3_000);
-  expect(gone.read()).toBe('REMOVED');
-  // A review that mentions the phrase is not the notice.
-  const quoted = open(url, '', `<p>리뷰: ${notice}</p>`);
+  expect(notice.postMessage).not.toHaveBeenCalled();
+  const alert = open(ably, '');
+  alert.view.alert('판매 중인 상품이 아닙니다.');
   vi.advanceTimersByTime(3_000);
-  expect(quoted.read()).toBeNull();
+  expect(alert.postMessage).not.toHaveBeenCalled();
 });
 
 it('waits for two matching samples', () => {
-  const { page, postMessage, read } = open(ably, ablyDetail('out of stock'));
+  const { page, postMessage, read } = open(musinsa, ld('https://schema.org/OutOfStock'));
   expect(postMessage).not.toHaveBeenCalled();
-  page.head.innerHTML = ablyDetail('in stock');
+  page.head.innerHTML = ld('https://schema.org/InStock');
   vi.advanceTimersByTime(300);
   expect(postMessage).not.toHaveBeenCalled();
   vi.advanceTimersByTime(300);
   expect(read()).toBe('AVAILABLE');
 });
 
-it('reports a discontinued Ably product under its own address, then stops', () => {
-  const { view, location, page, postMessage, read } = open(ably, '');
-  view.alert('판매 중인 상품이 아닙니다.');
-  expect(read()).toBe('REMOVED');
-  location.pathname = '/';
-  page.head.innerHTML = ablyDetail('in stock');
-  vi.advanceTimersByTime(8_000);
-  expect(postMessage).toHaveBeenCalledTimes(1);
-});
-
-it('ignores a security page and a page that left the product', () => {
-  const { page, location, postMessage } = open(ably, '<title>Just a moment...</title>');
+it('ignores a security page', () => {
+  const { page, postMessage } = open(musinsa, '<title>Just a moment...</title>');
   vi.advanceTimersByTime(3_000);
-  page.head.innerHTML = ablyDetail('in stock');
-  location.pathname = '/';
+  page.head.innerHTML += ld('https://schema.org/InStock');
   vi.advanceTimersByTime(3_000);
   expect(postMessage).not.toHaveBeenCalled();
 });

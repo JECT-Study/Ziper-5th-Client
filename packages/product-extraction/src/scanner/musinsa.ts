@@ -44,7 +44,6 @@ export const musinsaSource = String.raw`
     const cover = imageUrl(detail.thumbnailImageUrl);
     return {
       name,
-      sale: detail.goodsSaleType,
       price,
       cover,
       imageURL: cover ?? imageUrl(meta?.thumbnailImageUrl),

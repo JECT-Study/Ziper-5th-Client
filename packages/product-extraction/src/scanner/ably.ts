@@ -11,7 +11,6 @@ export const ablySource = String.raw`
     window.alert = function (message) {
       if (typeof message === 'string' && /^판매 중인 상품이 아닙니다\.?$/.test(message.trim())) {
         ablyUnavailable = true;
-        if (statusOnly) postStatus('REMOVED', statusURL);
         return;
       }
       return alert.apply(this, arguments);
