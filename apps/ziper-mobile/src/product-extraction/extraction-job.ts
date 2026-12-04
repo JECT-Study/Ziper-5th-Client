@@ -94,20 +94,7 @@ class DeferredMessages<T> {
 }
 
 /** A job whose result type doesn't matter to the WebView that feeds it. */
-export type AnyExtractionJob = Pick<
-  ExtractionJob<unknown>,
-  | 'script'
-  | 'isCurrent'
-  | 'allowNavigation'
-  | 'loadStarted'
-  | 'loaded'
-  | 'shouldInjectEarly'
-  | 'readMessage'
-  | 'loadFailed'
-  | 'httpFailed'
-  | 'rendererGone'
-  | 'finish'
->;
+export type AnyExtractionJob = Pick<ExtractionJob<unknown>, keyof ExtractionJob<unknown>>;
 export type ExtractionView = { job: AnyExtractionJob; url: string; version: number };
 
 /** The hook that renders the hidden WebView for the job's current source. */
@@ -272,7 +259,7 @@ export class ExtractionJob<T> {
   httpFailed(url: string, status: number) {
     // Gateway failures can be transient; never retry denial or rate limiting.
     if (url && (status === 502 || status === 504)) this.retryProductPage(url);
-    else if ((status === 404 || status === 410) && url && this.isRequestedPage(url))
+    else if ((status === 404 || status === 410) && url && this.isExpectedProductPage(url))
       this.finish(this.reader.gone);
     else this.finish(null);
   }
@@ -297,10 +284,6 @@ export class ExtractionJob<T> {
     this.best = null;
     const deferred = this.deferred.take(key);
     if (deferred) this.readMessage(deferred.data, deferred.origin);
-  }
-
-  private isRequestedPage(url: string) {
-    return this.expectedProduct !== null && this.isExpectedProductPage(url);
   }
 
   /** The web page of the expected product itself, not a short link or app address. */
