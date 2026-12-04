@@ -7,6 +7,7 @@ import {
 } from '@ziper/api';
 import { ApiError } from '@ziper/api/http';
 import type { FallbackIcon } from '@ziper/api/product-fields';
+import { useState } from 'react';
 
 export type CardImage =
   | { kind: 'linked-product'; url: string }
@@ -35,11 +36,16 @@ export type ProductSaveResult =
   | { status: 'rejected'; reason: 'duplicate' | 'auth-required' | 'failed' }
   | { status: 'unknown' };
 
-async function save({ image, ...input }: ProductSaveInput): Promise<ProductSaveResult> {
+async function save(
+  { image, ...input }: ProductSaveInput,
+  uploaded: WeakMap<File, number>,
+): Promise<ProductSaveResult> {
   let imageFileId: number | null = null;
   if (image.kind === 'upload') {
     try {
-      imageFileId = (await uploadImage({ file: image.file })).data.fileId;
+      imageFileId =
+        uploaded.get(image.file) ?? (await uploadImage({ file: image.file })).data.fileId;
+      uploaded.set(image.file, imageFileId);
     } catch (error) {
       // 상품 등록은 아직 보내지 않았다.
       return {
@@ -69,6 +75,7 @@ async function save({ image, ...input }: ProductSaveInput): Promise<ProductSaveR
       if (error.status === 401) return { status: 'rejected', reason: 'auth-required' };
       if (error.status === 409 && error.code === 'DUPLICATE_PRODUCT_URL')
         return { status: 'rejected', reason: 'duplicate' };
+      if (image.kind === 'upload' && error.status === 404) uploaded.delete(image.file);
       if ([400, 403, 404].includes(error.status)) return { status: 'rejected', reason: 'failed' };
     }
     return { status: 'unknown' };
@@ -77,8 +84,10 @@ async function save({ image, ...input }: ProductSaveInput): Promise<ProductSaveR
 
 export function useSaveProduct() {
   const queryClient = useQueryClient();
+  // 저장이 거절돼 다시 보낼 때 같은 사진을 또 올리지 않는다.
+  const [uploaded] = useState(() => new WeakMap<File, number>());
   return useMutation({
-    mutationFn: save,
+    mutationFn: (input: ProductSaveInput) => save(input, uploaded),
     onSuccess: (result) => {
       if (result.status === 'done') {
         void queryClient.invalidateQueries({ queryKey: getGetBoardsQueryKey() });

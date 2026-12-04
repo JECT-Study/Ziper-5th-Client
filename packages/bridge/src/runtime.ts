@@ -329,6 +329,22 @@ export function createPlatform(runtime: Runtime, web: WebServices) {
       });
     await historySync;
   }
+  async function readShop<M extends 'extractProductV1' | 'checkProductStatusV1'>(
+    name: string,
+    method: M,
+    input: Input<M>,
+    signal: AbortSignal,
+  ): Promise<Output<M> | null> {
+    check();
+    await runtime.initialize();
+    check();
+    if (!runtime.supports(name, method)) return null;
+    return runtime.invoke(method, input, {
+      signal,
+      timeoutMs: productExtractionMaxDuration(input.url) + 1_000,
+    });
+  }
+
   return {
     auth: {
       async login(provider: Provider): Promise<Session | { status: 'cancelled' }> {
@@ -488,16 +504,10 @@ export function createPlatform(runtime: Runtime, web: WebServices) {
         await native(capability.external, 'externalOpenV1', input);
       },
     },
-    async extractProduct(input: Input<'extractProductV1'>, signal: AbortSignal) {
-      check();
-      await runtime.initialize();
-      check();
-      if (!runtime.supports(capability.productExtraction, 'extractProductV1')) return null;
-      return runtime.invoke('extractProductV1', input, {
-        signal,
-        timeoutMs: productExtractionMaxDuration(input.url) + 1_000,
-      });
-    },
+    extractProduct: (input: Input<'extractProductV1'>, signal: AbortSignal) =>
+      readShop(capability.productExtraction, 'extractProductV1', input, signal),
+    checkProductStatus: (input: Input<'checkProductStatusV1'>, signal: AbortSignal) =>
+      readShop(capability.productStatus, 'checkProductStatusV1', input, signal),
     incomingShare: {
       read() {
         return fallback(

@@ -62,6 +62,7 @@ function ProductDetailRoute() {
       }}
       platformReady={status === 'web' || status === 'native'}
       openExternal={(url: string) => platform.external.open(url)}
+      checkStatus={status === 'native' ? platform.checkProductStatus : null}
       fromPurchasedList={Boolean(source)}
       openPurchased={purchasesEnabled ? openPurchased : undefined}
     />

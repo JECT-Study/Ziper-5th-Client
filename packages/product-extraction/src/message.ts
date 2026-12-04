@@ -1,5 +1,12 @@
 import { canonicalProductExtractionURL, isAlternateProductURL, ruleHost } from './link';
-import { productMetadata, type ProductMetadata, type Shops } from './schema';
+import { z } from 'zod';
+import {
+  productMetadata,
+  productStatus,
+  type ProductMetadata,
+  type ProductStatus,
+  type Shops,
+} from './schema';
 
 export function productDocumentURL(value: string) {
   const url = new URL(value);
@@ -17,16 +24,17 @@ export type ProductMessageContext = {
   requestedURL?: string | null;
 };
 
-export type ProductMessage = { documentURL: string; metadata: ProductMetadata; complete: boolean };
+export type ProductMessage<T> = { documentURL: string; value: T; complete: boolean };
 
-/** Validates a scanner message against the page and the requested product. */
-export function readProductMessage(
+/** Checks that a scanner message came from the requested product's own page. */
+function readMessage<T extends { url: string }>(
   data: string,
+  schema: z.ZodType<T>,
   { origin: sourceURL, pageURL, shops, requestedURL = pageURL }: ProductMessageContext,
-): ProductMessage | null {
+) {
   if (data.length > 8_000) return null;
   try {
-    const parsed = productMetadata.safeParse(JSON.parse(data));
+    const parsed = schema.safeParse(JSON.parse(data));
     if (!parsed.success) return null;
     // Before a navigation event this only validates a candidate for buffering, not for use.
     const productURL = canonicalProductExtractionURL(pageURL ?? parsed.data.url);
@@ -47,19 +55,39 @@ export function readProductMessage(
     const host = ruleHost(page.hostname);
     const shop = shops.find(({ hosts }) => hosts.includes(host));
     if (!shop) return null;
-    const clientUpload = shop.imageStrategy === 'CLIENT_UPLOAD';
-    const { imageURL } = parsed.data;
-    const image = imageURL && !clientUpload ? new URL(imageURL) : null;
-    const allowed = image && !image.port && shop.imageHosts.includes(image.hostname);
-    const metadata = { ...parsed.data, url: productURL, imageURL: allowed ? imageURL : null };
-    return {
-      documentURL: payload.href,
-      metadata,
-      complete: Boolean(
-        metadata.name && metadata.price !== null && (metadata.imageURL || clientUpload),
-      ),
-    };
+    return { payload: parsed.data, documentURL: payload.href, productURL, shop };
   } catch {
     return null;
   }
+}
+
+export function readProductMessage(
+  data: string,
+  context: ProductMessageContext,
+): ProductMessage<ProductMetadata> | null {
+  const message = readMessage(data, productMetadata, context);
+  if (!message) return null;
+  const { payload, documentURL, productURL, shop } = message;
+  const clientUpload = shop.imageStrategy === 'CLIENT_UPLOAD';
+  const { imageURL } = payload;
+  const image = imageURL && !clientUpload ? new URL(imageURL) : null;
+  const allowed = image && !image.port && shop.imageHosts.includes(image.hostname);
+  const value = { ...payload, url: productURL, imageURL: allowed ? imageURL : null };
+  return {
+    documentURL,
+    value,
+    complete: Boolean(value.name && value.price !== null && (value.imageURL || clientUpload)),
+  };
+}
+
+const statusMessage = z.object({ url: productMetadata.shape.url, status: productStatus }).strict();
+
+export function readProductStatusMessage(
+  data: string,
+  context: ProductMessageContext,
+): ProductMessage<ProductStatus> | null {
+  const message = readMessage(data, statusMessage, context);
+  return (
+    message && { documentURL: message.documentURL, value: message.payload.status, complete: true }
+  );
 }

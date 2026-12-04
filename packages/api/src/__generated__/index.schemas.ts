@@ -230,7 +230,7 @@ export interface OpenOriginalResponse {
  * 클라이언트가 관측한 링크 상태 (AVAILABLE | SOLD_OUT | REMOVED)
  * @minLength 1
  */
-export type ProductLinkReportRequestStatus = 'AVAILABLE' | 'SOLD_OUT' | 'REMOVED' | 'UNKNOWN';
+export type ProductLinkReportRequestStatus = 'AVAILABLE' | 'SOLD_OUT' | 'REMOVED';
 /**
  * 클라이언트 상품 링크 상태 보고 요청
  */

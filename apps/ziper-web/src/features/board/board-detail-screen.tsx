@@ -154,7 +154,11 @@ export function BoardDetailScreen({ boardId, created, onCreatedShown }: BoardDet
               {page.items.map((product) => (
                 <ProductCard
                   key={product.cardId}
-                  product={{ ...product, tags: product.tags.map((tag) => tag.title) }}
+                  product={{
+                    ...product,
+                    tags: product.tags.map((tag) => tag.title),
+                    linkStatus: product.link.status,
+                  }}
                   // Stay in this WebView so Back remounts the board with the edited product.
                   onOpen={() =>
                     void navigate({

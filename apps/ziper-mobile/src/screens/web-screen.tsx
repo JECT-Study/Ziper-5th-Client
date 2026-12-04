@@ -167,7 +167,7 @@ export function WebScreen({
             await Linking.openURL(url);
           },
           sheets,
-          extraction: edgeToEdge ? extraction : undefined,
+          extraction,
           shareInbox: share
             ? {
                 // This screen keeps its original share even after acknowledgement or reload.
@@ -205,7 +205,7 @@ export function WebScreen({
         scopes.deactivate();
       }
     };
-  }, [uri, blocked, scopes, shareInbox, share, webHeader, edgeToEdge, extraction]);
+  }, [uri, blocked, scopes, shareInbox, share, webHeader, extraction]);
 
   const delegate = useMemo<BridgeDelegate<NativeBridge>>(() => {
     // Retained delegates resolve the active scope per call, never capture disposed handlers.

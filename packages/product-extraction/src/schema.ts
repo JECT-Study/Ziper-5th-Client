@@ -4,7 +4,12 @@ import { isProductExtractionURL, isShareURL, secureProductURL } from './link';
 const selectors = z.array(z.string().min(1).max(200)).max(8);
 const shopRule = z.object({
   hosts: z.array(z.string().max(100)).max(12),
-  fields: z.object({ title: selectors, price: selectors, image: selectors }),
+  fields: z.object({
+    title: selectors,
+    price: selectors,
+    image: selectors,
+    availability: selectors.optional(),
+  }),
   imageHosts: z.array(z.string().max(100)).max(12),
   imageStrategy: z.enum(['SERVER_MIRROR', 'CLIENT_UPLOAD']),
 });
@@ -28,3 +33,6 @@ export const productMetadata = z
   })
   .strict();
 export type ProductMetadata = z.infer<typeof productMetadata>;
+
+export const productStatus = z.enum(['AVAILABLE', 'SOLD_OUT', 'REMOVED']);
+export type ProductStatus = z.infer<typeof productStatus>;
