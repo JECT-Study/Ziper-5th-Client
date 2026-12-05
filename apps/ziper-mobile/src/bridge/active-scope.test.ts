@@ -47,6 +47,7 @@ function fixture() {
       setDepth: (value) => {
         live.current.depth = value;
       },
+      ready: () => {},
       sheets,
     };
     return { ...createHandlers(host), sheets, back };

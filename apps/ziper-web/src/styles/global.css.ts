@@ -28,6 +28,9 @@ globalStyle(
   },
 );
 
+// 스플래시 바탕 그라데이션(Figma 스플래시).
+export const splashGradient = `linear-gradient(to bottom, ${vars.palette.lime300}, ${vars.palette.lime100})`;
+
 globalStyle('body', {
   margin: 0,
   backgroundColor: vars.color.background,

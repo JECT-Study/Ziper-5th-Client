@@ -1,0 +1,17 @@
+{
+  "name": "Ziper",
+  "short_name": "Ziper",
+  "description": "여러 쇼핑몰의 관심 상품을 보드에 모아두고, 잊혀가는 위시를 가볍게 정리해요",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#abf61c",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -42,6 +42,8 @@ export function hostConfig(
   development: boolean,
   platform: 'ios' | 'android',
 ): HostConfig {
+  // .env 에 `EXPO_PUBLIC_WEB_URL=` 처럼 빈 값만 있어도 지정하지 않은 것으로 본다.
+  if (raw === '') raw = undefined;
   if (!raw && !development)
     throw new HostConfigError(
       'EXPO_PUBLIC_WEB_URL is required in production and must be an explicit HTTPS URL.',

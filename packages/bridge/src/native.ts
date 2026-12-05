@@ -50,6 +50,7 @@ export const nativeBridge = bridge({
     input: methods.sheetActionsV1.input,
     output: resultSchema(methods.sheetActionsV1.output),
   }),
+  appReadyV1: delegate({ output: resultSchema(methods.appReadyV1.output) }),
 });
 
 export type NativeBridge = typeof nativeBridge;

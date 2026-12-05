@@ -28,6 +28,7 @@ function fixture(auth?: NativeAuthService) {
     navigate: vi.fn(),
     back: vi.fn(() => false),
     setDepth: vi.fn(),
+    ready: vi.fn(),
     sheets: new SheetSessions(() => {}),
   };
   const handler = createHandlers(host);
@@ -116,6 +117,7 @@ describe('strict contract and unsupported guards (real shared schemas)', () => {
       capability.replace,
       capability.back,
       capability.history,
+      capability.ready,
       capability.sheet,
     ]);
     expect(await handler.invoke('authLoginV1', { provider: 'apple', transactionId: 'tx' })).toEqual(
@@ -341,6 +343,8 @@ describe('strict contract and unsupported guards (real shared schemas)', () => {
       success({ done: true }),
     );
     expect(host.setDepth).toHaveBeenCalledWith(7);
+    expect(await handler.invoke('appReadyV1')).toEqual(success({ done: true }));
+    expect(host.ready).toHaveBeenCalledOnce();
     for (const result of [
       await handler.invoke('authLoginV1', { provider: 'apple', transactionId: 'tx' }),
       await handler.invoke('authOpenBrowserV1', { provider: 'naver', transactionId: 'tx' }),
