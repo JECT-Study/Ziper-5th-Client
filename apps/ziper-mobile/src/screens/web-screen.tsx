@@ -193,6 +193,7 @@ export function WebScreen({
             depthRef.current = value;
             setDepth(value);
           },
+          ready: splashDone,
         });
         return { ...handlers, uri, sheets, back: scopeBack };
       });
@@ -205,7 +206,7 @@ export function WebScreen({
         scopes.deactivate();
       }
     };
-  }, [uri, blocked, scopes, shareInbox, share, webHeader, edgeToEdge, extraction]);
+  }, [uri, blocked, scopes, shareInbox, share, webHeader, edgeToEdge, extraction, splashDone]);
 
   const delegate = useMemo<BridgeDelegate<NativeBridge>>(() => {
     // Retained delegates resolve the active scope per call, never capture disposed handlers.
@@ -282,8 +283,10 @@ export function WebScreen({
           style={{ flex: 1 }}
           originWhitelist={['*']}
           onShouldStartLoadWithRequest={(request) => allowedDocument(config, request.url)}
-          // 불러오기에 실패해도 불린다. 그때는 오류 화면이 보이도록 스플래시를 걷는다.
-          onLoadEnd={splashDone}
+          // 스플래시는 웹이 첫 화면을 다 그리고 appReadyV1 로 알릴 때 걷는다(HTML 만 받은 때가 아니다).
+          // 불러오기에 실패하면 웹이 알릴 수 없으니, 오류 화면이 보이도록 바로 걷는다.
+          onError={splashDone}
+          onHttpError={splashDone}
           renderError={() => <WebLoadError onRetry={() => web.current?.reload()} />}
           onOpenWindow={(event) => {
             // 새 창은 막는다. 랜딩 약관 페이지만 기기 브라우저로 연다.

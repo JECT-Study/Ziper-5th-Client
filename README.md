@@ -15,7 +15,7 @@ Node 24 (`.node-version`)와 고정된 pnpm을 사용합니다.
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev:web
-pnpm dev:mobile
+pnpm dev:mobile # iOS 개발용 앱을 빌드·설치하고 로컬 웹(3000)에 붙는다. Android 는 pnpm android:mobile
 ```
 
 상품 상세·상태 관리의 개발 프리뷰와 서버 API 조사 결과는 [JEC-23 안내](docs/jec-23-product-detail.md)를 참고하세요.

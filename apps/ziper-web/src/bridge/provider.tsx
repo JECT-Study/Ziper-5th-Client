@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
+import { AnimatePresence } from 'motion/react';
 import {
   createContext,
   useContext,
@@ -34,7 +35,7 @@ export interface BridgeProviderConfig {
 
 type PublicPlatform = Pick<
   Platform,
-  'auth' | 'navigation' | 'sheets' | 'incomingShare' | 'external' | 'extractProduct'
+  'auth' | 'navigation' | 'sheets' | 'incomingShare' | 'external' | 'extractProduct' | 'ready'
 >;
 
 const Context = createContext<{ platform: PublicPlatform; status: RuntimeStatus } | null>(null);
@@ -76,6 +77,7 @@ export function BridgeProvider({
       sheets: { actions: async (input) => get().sheets.actions(input) },
       external: { open: async (url) => get().external.open(url) },
       extractProduct: async (input, signal) => get().extractProduct(input, signal),
+      ready: async () => get().ready(),
       incomingShare: {
         read: async () => get().incomingShare.read(),
         dismiss: async (id) => get().incomingShare.dismiss(id),
@@ -144,7 +146,9 @@ export function BridgeProvider({
   return (
     <Context.Provider value={value}>
       {children}
-      {sheet && <WebActionSheet key={sheet.input.operationId} sheet={sheet} />}
+      <AnimatePresence>
+        {sheet && <WebActionSheet key={sheet.input.operationId} sheet={sheet} />}
+      </AnimatePresence>
     </Context.Provider>
   );
 }

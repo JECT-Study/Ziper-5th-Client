@@ -30,6 +30,8 @@ export type HostServices = Readonly<{
   back: () => boolean;
   openExternal?: (url: string) => Promise<void>;
   setDepth: (depth: number) => void;
+  /** 웹이 첫 화면을 다 그렸다. 앱 스플래시를 걷는다. */
+  ready: () => void;
   sheets: SheetSessions;
   shareInbox?: Pick<ShareInbox, 'read' | 'dismiss'>;
   extraction?: {
@@ -122,6 +124,13 @@ const features: readonly Feature[] = [
           return success({ done: true });
         },
         capability.history,
+      ],
+      appReadyV1: [
+        (_, { host }) => {
+          host.ready();
+          return success({ done: true });
+        },
+        capability.ready,
       ],
       sheetActionsV1: [
         (request, scope) =>
@@ -265,7 +274,10 @@ export function createHandlers(host: HostServices) {
     method: M,
     ...args: Input<M> extends undefined ? [] : [Input<M>]
   ): Promise<Result<Output<M>>> {
-    const localState = method === 'getBridgeInfoV1' || method === 'navigationSetWebHistoryV1';
+    const localState =
+      method === 'getBridgeInfoV1' ||
+      method === 'navigationSetWebHistoryV1' ||
+      method === 'appReadyV1';
     if (disposed || (!localState && !host.active())) return failure('PERMISSION_DENIED');
     if (!validArguments(method, args)) return failure('INVALID_REQUEST');
     const parsed = methods[method].input.safeParse(args[0]);

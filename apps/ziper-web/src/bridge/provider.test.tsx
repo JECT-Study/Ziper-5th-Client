@@ -129,6 +129,7 @@ it('keeps root runtime and retained callbacks alive across real TanStack route n
     'extractProduct',
     'incomingShare',
     'navigation',
+    'ready',
     'sheets',
   ]);
   expect(await facade.incomingShare.read()).toBeNull();

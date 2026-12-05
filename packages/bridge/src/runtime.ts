@@ -544,6 +544,12 @@ export function createPlatform(runtime: Runtime, web: WebServices) {
       },
     },
     syncHistory,
+    /** 첫 화면을 다 그렸다고 앱에 알린다. 앱은 이때 스플래시를 걷는다. 브라우저와 옛 앱에서는 아무 일도 없다. */
+    async ready() {
+      check();
+      if (!runtime.supports(capability.ready, 'appReadyV1')) return;
+      await runtime.invoke('appReadyV1', undefined, { signal: lifetime.signal });
+    },
     dispose() {
       if (closed) return;
       closed = true;

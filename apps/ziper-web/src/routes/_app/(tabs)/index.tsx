@@ -42,7 +42,12 @@ function HomePage() {
         <RediscoveryBanner
           count={data?.rediscoveryCount}
           completed={completed}
+          // 최근 저장(구매 예정) 상품이 없으면 재발견할 상품도 없다. 그때는 상품 등록을 권한다.
+          empty={data?.recentProducts.length === 0}
           onOpen={() => selectTab('rediscover')}
+          onRegister={() => {
+            if (registration !== 'opening' && status !== 'initializing') void openRegistration();
+          }}
         />
         <HomeBoards />
         <RecentProducts

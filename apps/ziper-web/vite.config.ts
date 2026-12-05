@@ -15,6 +15,7 @@ const ws = env.NO_HMR === '1' ? (false as const) : undefined;
 export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
     environment: 'node',
     fileParallelism: false,
     maxWorkers: 1,

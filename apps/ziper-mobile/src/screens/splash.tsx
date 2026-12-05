@@ -9,10 +9,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Animated, Image, StyleSheet } from 'react-native';
+import { ActivityIndicator, Animated, Image, StyleSheet, View } from 'react-native';
 
-// 네이티브 스플래시는 그라데이션을 못 그려서 lime300 단색 + 로고로 띄운다(app.json).
-// 바로 그 위에 Figma 스플래시(그라데이션)를 같은 자리에 덮고, 첫 웹 화면이 다 뜨면 걷어 낸다.
+// 네이티브 스플래시: iOS 는 그라데이션+로고 전체 화면 이미지(assets/splash.png), Android 는 OS 가
+// 단색 배경+가운데 아이콘만 허용해서 lime300 단색 + 로고다(app.json).
+// 바로 그 위에 Figma 스플래시(그라데이션)를 같은 자리에 덮고, 웹이 첫 화면을 다 그렸다고 알리면(appReadyV1) 걷어 낸다.
+// 웹은 앱 안에서 자기 스플래시를 그리지 않으므로, 기다리는 동안 이 화면의 스피너가 로딩을 보여 준다.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // 웹이 끝내 응답하지 않아도 스플래시에 갇히지 않게 한다. 그 뒤로는 WebView 의 오류 화면이 보인다.
@@ -50,6 +52,10 @@ export function SplashGate({ children }: { children: ReactNode }) {
           onLayout={() => void SplashScreen.hideAsync().catch(() => {})}
         >
           <Image source={require('../../assets/splash-logo.png')} style={styles.logo} />
+          {/* 로고는 네이티브 스플래시와 같은 자리(가운데)에 두고, 스피너만 그 아래에 띄운다. */}
+          <View style={styles.spinner}>
+            <ActivityIndicator color={palette.gray900} />
+          </View>
         </Animated.View>
       )}
     </SplashDone>
@@ -64,4 +70,5 @@ const styles = StyleSheet.create({
     backgroundImage: `linear-gradient(to bottom, ${palette.lime300}, ${palette.lime100})`,
   },
   logo: { width: 200, height: 64 },
+  spinner: { position: 'absolute', top: '50%', marginTop: 64 },
 });
