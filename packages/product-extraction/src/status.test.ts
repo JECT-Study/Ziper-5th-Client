@@ -28,6 +28,12 @@ const meta = (property: string, content: string) =>
 const json = (id: string, value: unknown) => `<script ${id}>${JSON.stringify(value)}</script>`;
 const ld = (availability: string, sku = '7') =>
   json('type="application/ld+json"', { '@type': 'Product', sku, offers: { availability } });
+const ldOffers = (...availability: string[]) =>
+  json('type="application/ld+json"', {
+    '@type': 'Product',
+    sku: '7',
+    offers: availability.map((value) => ({ '@type': 'Offer', availability: value })),
+  });
 const nextData = (value: unknown) => json('id="__NEXT_DATA__"', value);
 const musinsaDetail = (goodsSaleType: string) =>
   nextData({
@@ -101,6 +107,8 @@ afterEach(() => void vi.useRealTimers());
 it.each([
   ['server rule, on sale', musinsa, ld('https://schema.org/InStock'), 'AVAILABLE'],
   ['server rule, sold out', musinsa, ld('https://schema.org/OutOfStock'), 'SOLD_OUT'],
+  ['several offers, all sold out', musinsa, ldOffers('OutOfStock', 'OutOfStock'), 'SOLD_OUT'],
+  ['several offers that disagree', musinsa, ldOffers('InStock', 'OutOfStock'), null],
   ['another product’s server rule', musinsa, ld('https://schema.org/OutOfStock', '8'), null],
   ['Zigzag server rule, on sale', zigzag, zigzagRule('ON_SALE'), 'AVAILABLE'],
   ['Zigzag server rule, sold out', zigzag, zigzagRule('SOLD_OUT'), 'SOLD_OUT'],
