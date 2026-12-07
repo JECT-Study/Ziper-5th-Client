@@ -11,37 +11,37 @@
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/eas-app-stores/SKILL.md",
-      "computedHash": "86fcd6ef535db0438672f56628e21fb20b150ff563bacbe30c4bd94b3af4caa2"
+      "computedHash": "e786d3ab7ad0249e83c107e77d449bbaa5e84ceea36775f8b472c9564d459d1f"
     },
     "eas-update": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/eas-update/SKILL.md",
-      "computedHash": "05d87a97bbd97420f730eb25f02aa2e20c32be9ac1c3a9cd0a31ca1bcd50f29c"
+      "computedHash": "b9ded6f593990a01b8c06b6a9a535ce166008735ae63c0d3e2ea5e1c6fdea5b8"
     },
     "expo-dev-client": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-dev-client/SKILL.md",
-      "computedHash": "4579df7223a0081d84399b3c9012f5e990460027f76e5197386c806f8c95b767"
+      "computedHash": "9df2fb2b18801ecaee0bba3da2abda52d90c81bf0e3cbcef57a90b8af60c9d70"
     },
     "expo-overview": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-overview/SKILL.md",
-      "computedHash": "9af5646b09264af9cc568499a010f249e74c19733fe9b97d9cbcb8d46f9a4f12"
+      "computedHash": "b878826ba498461d58d9578ccc9e2a1311e372e670a4422986a7f469dbaaf2ac"
     },
     "expo-router": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-router/SKILL.md",
-      "computedHash": "b48cb689f7578cc825c49dc0f579c532f41747bec6cad879181531372e2aff21"
+      "computedHash": "62db4c05ac2825ec9b3754cee064a01115318a69b3e4cfa4cc836051d8fe16d5"
     },
     "expo-upgrade": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-upgrade/SKILL.md",
-      "computedHash": "dc2c8c1226a07c041ee30df1620a56c4afdf2371000ae9d77661199127ddb3a7"
+      "computedHash": "e66981f3a95ae693d47b4123efd479d2387ead2715966e9bb2274f670efd2c5f"
     },
     "ponytail": {
       "source": "DietrichGebert/ponytail",
