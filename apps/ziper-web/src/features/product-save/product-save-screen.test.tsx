@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { startSession } from '@ziper/api/http';
+import { getCreateProductCardMockHandler, getUploadImageMockHandler } from '@ziper/api/msw';
 import { parseWholeWon } from '@ziper/api/product-fields';
 import type { RuntimeStatus } from '@ziper/bridge/contract';
 import { http, HttpResponse } from 'msw';
@@ -432,13 +433,13 @@ it('reuses the uploaded photo when a rejected save is sent again', async () => {
   const uploads = vi.fn();
   const saves: unknown[] = [];
   server.use(
-    http.post('*/api/v1/files/images', () => {
+    getUploadImageMockHandler(() => {
       uploads();
-      return HttpResponse.json({ fileId: 9, url: 'x', contentType: 'image/webp', fileSize: 1 });
+      return { fileId: 9, url: 'x', contentType: 'image/webp', fileSize: 1 };
     }),
-    http.post('*/api/v1/products', async ({ request }) => {
+    getCreateProductCardMockHandler(async ({ request }) => {
       saves.push(await request.json());
-      return new HttpResponse(null, { status: 400 });
+      throw new HttpResponse(null, { status: 400 });
     }),
   );
   await mount();
