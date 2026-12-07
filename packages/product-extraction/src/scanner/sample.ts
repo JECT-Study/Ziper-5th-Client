@@ -79,6 +79,8 @@ export const sampleSource = String.raw`
             const candidate = Array.isArray(image) ? image[0] : image;
             return [candidate, property(candidate, 'contentUrl'), property(candidate, 'url')];
           }
+          // Schema.org allows several offers. Read each so that conflicting ones cancel out.
+          if (path.startsWith('offers.')) return offers.map(offer => pathValue(offer, path.slice(7)));
           return [pathValue(product, path)];
         }
         if (zigzagId && selector === 'json:__NEXT_DATA__.props.pageProps.product.final_price') {
@@ -139,6 +141,12 @@ export const sampleSource = String.raw`
         return candidates;
       } catch { return []; }
     };
+    if (statusOnly) {
+      // Only the server rules say where the status is.
+      const found = new Set((rule.fields.availability ?? []).flatMap(values).map(statusOf).filter(Boolean));
+      // Conflicting sources mean the page can't be trusted yet.
+      return reportStatus(found.size === 1 ? [...found][0] : null);
+    }
     const first = (rules, convert) => {
       for (const selector of rules) {
         for (const raw of values(selector)) {

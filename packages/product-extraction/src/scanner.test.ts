@@ -49,7 +49,7 @@ it('extracts metadata from the final shop and accepts only bounded, related mess
     readProductMessage(data, { origin: 'https://www.musinsa.com', pageURL: finalUrl, shops }),
   ).toEqual({
     documentURL: finalUrl,
-    metadata: extracted,
+    value: extracted,
     complete: true,
   });
   expect(
@@ -100,7 +100,7 @@ it.each([
     }),
   ).toEqual({
     documentURL: finalUrl,
-    metadata: { ...extracted, name: fitsBridge ? name : '' },
+    value: { ...extracted, name: fitsBridge ? name : '' },
     complete: fitsBridge,
   });
 });
@@ -117,7 +117,7 @@ it('accepts metadata after a same-document fragment change, but not after a quer
     }),
   ).toEqual({
     documentURL: frameURL,
-    metadata: extracted,
+    value: extracted,
     complete: true,
   });
   const otherOption = `${finalUrl}?option=8#reviews`;
@@ -199,7 +199,7 @@ it('keeps the same Ably product across the observed redirect but rejects a diffe
     }),
   ).toEqual({
     documentURL: redirected,
-    metadata: { ...extracted, url: canonical, imageURL: ablyImage },
+    value: { ...extracted, url: canonical, imageURL: ablyImage },
     complete: true,
   });
   expect(
@@ -320,7 +320,7 @@ it('only reads Ably Open Graph blocks and retailer prices for the requested prod
     }),
   ).toEqual({
     documentURL: padded,
-    metadata: { ...expected, url: 'https://m.a-bly.com/goods/13519743' },
+    value: { ...expected, url: 'https://m.a-bly.com/goods/13519743' },
     complete: true,
   });
   expect(scan(['13519744'], imageURL, '', 0, '', padded)).not.toHaveBeenCalled();

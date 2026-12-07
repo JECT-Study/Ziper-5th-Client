@@ -35,7 +35,14 @@ export interface BridgeProviderConfig {
 
 type PublicPlatform = Pick<
   Platform,
-  'auth' | 'navigation' | 'sheets' | 'incomingShare' | 'external' | 'extractProduct' | 'ready'
+  | 'auth'
+  | 'navigation'
+  | 'sheets'
+  | 'incomingShare'
+  | 'external'
+  | 'extractProduct'
+  | 'checkProductStatus'
+  | 'ready'
 >;
 
 const Context = createContext<{ platform: PublicPlatform; status: RuntimeStatus } | null>(null);
@@ -77,6 +84,7 @@ export function BridgeProvider({
       sheets: { actions: async (input) => get().sheets.actions(input) },
       external: { open: async (url) => get().external.open(url) },
       extractProduct: async (input, signal) => get().extractProduct(input, signal),
+      checkProductStatus: async (input, signal) => get().checkProductStatus(input, signal),
       ready: async () => get().ready(),
       incomingShare: {
         read: async () => get().incomingShare.read(),

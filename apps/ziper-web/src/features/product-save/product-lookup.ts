@@ -7,7 +7,7 @@ import {
   isProductExtractionURL,
 } from '@ziper/product-extraction/link';
 import { useEffect } from 'react';
-import { extractionRules } from './extraction-rules';
+import { extractionRules } from '../../shared/extraction-rules';
 
 export type ExtractProduct = (
   input: Input<'extractProductV1'>,

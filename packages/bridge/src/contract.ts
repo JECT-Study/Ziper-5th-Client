@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { isProductExtractionURL, isShareURL } from '@ziper/product-extraction/link';
-import { productExtractionRules, productMetadata } from '@ziper/product-extraction/schema';
+import {
+  productExtractionRules,
+  productMetadata,
+  productStatus,
+} from '@ziper/product-extraction/schema';
 
 export const providers = ['naver', 'kakao', 'apple'] as const;
 
@@ -20,6 +24,7 @@ export const capability = {
   incomingShare: 'share.incoming.v1',
   external: 'external.open.v1',
   productExtraction: 'product.extract.v1',
+  productStatus: 'product.status.v1',
   ready: 'app.ready.v1',
 } as const;
 
@@ -173,6 +178,12 @@ export const methods = {
       })
       .strict(),
     output: productMetadata.nullable(),
+  },
+  checkProductStatusV1: {
+    input: productExtractionRules
+      .extend({ url: z.string().refine((value) => isProductExtractionURL(value)) })
+      .strict(),
+    output: productStatus.nullable(),
   },
   shareReadV1: { input: z.undefined(), output: incomingShare.nullable() },
   shareDismissV1: { input: z.object({ id: idSchema }).strict(), output: done },

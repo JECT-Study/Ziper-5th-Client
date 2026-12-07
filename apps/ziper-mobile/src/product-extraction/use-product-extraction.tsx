@@ -3,30 +3,43 @@ import { Platform, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { Input, Output } from '@ziper/bridge/contract';
 import { isProductExtractionURL } from '@ziper/product-extraction/link';
-import { ExtractionJob, type ExtractionView } from './extraction-job';
+import {
+  ExtractionJob,
+  metadataReader,
+  statusReader,
+  type AnyExtractionJob,
+  type ExtractionView,
+  type PageReader,
+} from './extraction-job';
 
 export function useProductExtraction() {
-  const pending = useRef<ExtractionJob | null>(null);
+  const pending = useRef<AnyExtractionJob | null>(null);
   const sourceVersion = useRef(0);
   const webView = useRef<WebView<unknown>>(null);
   const [view, setView] = useState<ExtractionView | null>(null);
-  const extraction = useMemo(
-    () => ({
+  const extraction = useMemo(() => {
+    function start<T>(request: Input<'extractProductV1'>, reader: PageReader<T>) {
+      // In-page Back cancels the web await, not the native load. The next submit owns the view.
+      pending.current?.finish(null);
+      const job = new ExtractionJob(request, reader, {
+        nextVersion: () => ++sourceVersion.current,
+        show: setView,
+      });
+      pending.current = job;
+      return job.start();
+    }
+    return {
       async run(request: Input<'extractProductV1'>): Promise<Output<'extractProductV1'>> {
-        if (!isProductExtractionURL(request.url, true)) return null;
-        // In-page Back cancels the web await, not the native load. The next submit owns the view.
-        pending.current?.finish(null);
-        const job = new ExtractionJob(request, {
-          nextVersion: () => ++sourceVersion.current,
-          show: setView,
-        });
-        pending.current = job;
-        return job.start();
+        return isProductExtractionURL(request.url, true) ? start(request, metadataReader) : null;
+      },
+      async checkStatus(
+        request: Input<'checkProductStatusV1'>,
+      ): Promise<Output<'checkProductStatusV1'>> {
+        return isProductExtractionURL(request.url) ? start(request, statusReader) : null;
       },
       cancel: () => pending.current?.finish(null),
-    }),
-    [],
-  );
+    };
+  }, []);
 
   if (!view) return { extraction, extractionView: null };
   const { job, version } = view;

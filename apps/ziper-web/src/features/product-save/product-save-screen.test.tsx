@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { startSession } from '@ziper/api/http';
+import { getCreateProductCardMockHandler, getUploadImageMockHandler } from '@ziper/api/msw';
 import { parseWholeWon } from '@ziper/api/product-fields';
 import type { RuntimeStatus } from '@ziper/bridge/contract';
 import { http, HttpResponse } from 'msw';
@@ -425,4 +426,37 @@ it.each([
   server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })));
   await mount();
   expect(container.textContent).toContain(message);
+});
+
+it('reuses the uploaded photo when a rejected save is sent again', async () => {
+  mockApi();
+  const uploads = vi.fn();
+  const saves: unknown[] = [];
+  server.use(
+    getUploadImageMockHandler(() => {
+      uploads();
+      return { fileId: 9, url: 'x', contentType: 'image/webp', fileSize: 1 };
+    }),
+    getCreateProductCardMockHandler(async ({ request }) => {
+      saves.push(await request.json());
+      throw new HttpResponse(null, { status: 400 });
+    }),
+  );
+  await mount();
+  await act(() => {
+    firstBoard().click();
+    button('봄').click();
+    button('이미지 불러오기').click();
+  });
+  const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
+  Object.defineProperty(file, 'files', {
+    configurable: true,
+    value: [new File(['x'], 'card.png', { type: 'image/png' })],
+  });
+  await act(() => file.dispatchEvent(new Event('change', { bubbles: true })));
+  await type(priceInput(), '1000');
+  await sendForm();
+  await sendForm();
+  expect(saves).toMatchObject([{ imageFileId: 9 }, { imageFileId: 9 }]);
+  expect(uploads).toHaveBeenCalledOnce();
 });

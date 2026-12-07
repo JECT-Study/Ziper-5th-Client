@@ -40,6 +40,7 @@ async function renderExtraction() {
   await render(<Harness />);
   return {
     extractProductV1: (input: Input<'extractProductV1'>) => extraction.run(input).then(success),
+    checkStatus: (input: Input<'checkProductStatusV1'>) => extraction.checkStatus(input),
   };
 }
 
@@ -753,4 +754,46 @@ it('rejects a main-frame HTTP error on a redirect before the page URL updates', 
   });
   await expect(result).resolves.toEqual(success(null));
   expect(screen.queryByText('Product extractor', { includeHiddenElements: true })).toBeNull();
+});
+
+it.each([
+  ['a status message', 'SOLD_OUT'],
+  ['a missing page', 'REMOVED'],
+  ['a blocked page', null],
+  ['a missing page for another product', null],
+  ['product fields', null],
+] as const)('checks the sale status: %s', async (reason, expected) => {
+  const page = await renderExtraction();
+  vi.useFakeTimers();
+  const url = 'https://m.a-bly.com/goods/7';
+  let result: ReturnType<typeof page.checkStatus> | undefined;
+  await act(() => {
+    result = page.checkStatus({
+      url,
+      shops: [
+        {
+          hosts: ['m.a-bly.com'],
+          fields: { title: [], price: [], image: [] },
+          imageHosts: [],
+          imageStrategy: 'SERVER_MIRROR',
+        },
+      ],
+    });
+  });
+  const props = mockExtraction.props!;
+  const send = (message: object) =>
+    props.onMessage?.({ nativeEvent: { url, data: JSON.stringify({ url, ...message }) } } as never);
+  await act(() => {
+    if (reason === 'a status message') send({ status: 'SOLD_OUT' });
+    else if (reason === 'product fields') send({ name: '가디건', price: 1, imageURL: null });
+    else
+      props.onHttpError?.({
+        nativeEvent: {
+          url: reason === 'a missing page for another product' ? url + '7' : url,
+          statusCode: reason === 'a blocked page' ? 403 : 404,
+        },
+      } as never);
+    vi.advanceTimersByTime(12_000);
+  });
+  await expect(result).resolves.toBe(expected);
 });

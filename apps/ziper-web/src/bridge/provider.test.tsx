@@ -125,6 +125,7 @@ it('keeps root runtime and retained callbacks alive across real TanStack route n
   const facade = captured.platform;
   expect(Object.keys(facade).sort()).toEqual([
     'auth',
+    'checkProductStatus',
     'external',
     'extractProduct',
     'incomingShare',

@@ -19,6 +19,7 @@ export function createDelegate(
     navigationSetWebHistoryV1: (input) => invoke('navigationSetWebHistoryV1', input),
     sheetActionsV1: (input) => invoke('sheetActionsV1', input),
     extractProductV1: (input) => invoke('extractProductV1', input),
+    checkProductStatusV1: (input) => invoke('checkProductStatusV1', input),
     shareReadV1: () => invoke('shareReadV1'),
     shareDismissV1: (input) => invoke('shareDismissV1', input),
     appReadyV1: () => invoke('appReadyV1'),
