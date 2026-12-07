@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { startSession } from '@ziper/api/http';
-import type { ProductCardDetailResponse } from '@ziper/api/schemas';
-import { http, HttpResponse } from 'msw';
-import { act } from 'react';
+import { getGetExtractionRulesMockHandler, getReportLinkStatusMockHandler } from '@ziper/api/msw';
+import type { ProductCardDetailResponse, ProductLinkStatusResponse } from '@ziper/api/schemas';
+import { HttpResponse } from 'msw';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { server } from '../../test/server';
@@ -18,8 +19,12 @@ const shops = [
   },
 ];
 const reports: unknown[] = [];
-let reply = () =>
-  HttpResponse.json({ status: 'SOLD_OUT', checkedAt: new Date(), source: 'CLIENT' });
+const saved = (): ProductLinkStatusResponse => ({
+  status: 'SOLD_OUT',
+  checkedAt: new Date(),
+  source: 'CLIENT',
+});
+let reply = saved;
 let root: Root;
 
 beforeEach(() => {
@@ -27,10 +32,11 @@ beforeEach(() => {
   localStorage.clear();
   startSession('token');
   reports.length = 0;
-  reply = () => HttpResponse.json({ status: 'SOLD_OUT', checkedAt: new Date(), source: 'CLIENT' });
+  reply = saved;
   server.use(
-    http.get('*/api/v1/products/extraction-rules', () => HttpResponse.json({ shops })),
-    http.post('*/api/v1/products/1/link-status/reports', async ({ request }) => {
+    getGetExtractionRulesMockHandler({ shops } as never),
+    getReportLinkStatusMockHandler(async ({ request, params }) => {
+      expect(params.cardId).toBe('1');
       reports.push(await request.json());
       return reply();
     }),
@@ -47,15 +53,22 @@ async function enter(
   check: CheckProductStatus | null = vi.fn(async () => 'SOLD_OUT' as const),
 ) {
   const onReported = vi.fn();
-  const product = { ...sampleProduct, ...change };
+  let setProduct!: (product: ProductCardDetailResponse) => void;
   function Harness() {
-    useLinkStatusCheck(product, check, onReported);
+    const [product, set] = useState<ProductCardDetailResponse>({ ...sampleProduct, ...change });
+    setProduct = set;
+    useLinkStatusCheck(product, check, (link) => {
+      onReported(link);
+      // Like the detail screen, the reported status replaces the card's link.
+      set((current) => ({ ...current, link }));
+    });
     return null;
   }
   await act(async () => root.render(<Harness />));
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
-  return { check, onReported };
+  await settle();
+  return { check, onReported, setProduct };
 }
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 it('reports what the app read and hands back the saved status', async () => {
@@ -80,6 +93,26 @@ it.each<[string, Partial<ProductCardDetailResponse>]>([
   expect(reports).toEqual([]);
 });
 
+it('stops when a reload shows a recent check', async () => {
+  const check = vi.fn<CheckProductStatus>(
+    (_, signal) =>
+      new Promise((resolve) => {
+        signal.addEventListener('abort', () => resolve('REMOVED'));
+      }),
+  );
+  const { setProduct } = await enter(
+    { link: { status: 'AVAILABLE', checkedAt: minutesAgo(90) } },
+    check,
+  );
+  expect(check).toHaveBeenCalledOnce();
+  await act(async () =>
+    setProduct({ ...sampleProduct, link: { status: 'AVAILABLE', checkedAt: minutesAgo(5) } }),
+  );
+  await settle();
+  expect(check.mock.calls[0]![1].aborted).toBe(true);
+  expect(reports).toEqual([]);
+});
+
 it('checks again after an hour', async () => {
   const { check } = await enter({ link: { status: 'REMOVED', checkedAt: minutesAgo(61) } });
   expect(check).toHaveBeenCalledOnce();
@@ -92,7 +125,9 @@ it('keeps the saved status when the page could not be read', async () => {
 });
 
 it.each([429, 500])('stays silent when the server answers %s', async (status) => {
-  reply = () => new HttpResponse(null, { status }) as never;
+  reply = () => {
+    throw new HttpResponse(null, { status });
+  };
   const { onReported } = await enter();
   expect(reports).toHaveLength(1);
   expect(onReported).not.toHaveBeenCalled();

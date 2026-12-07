@@ -24,12 +24,10 @@ export function useLinkStatusCheck(
   const cardId = product?.status === 'PLANNED' ? product.cardId : null;
   const url = product && canonicalProductExtractionURL(product.productUrl);
   const checkedAt = product?.link.checkedAt?.getTime() ?? 0;
-  // 확인을 마치면 checkedAt 이 바뀌므로, 들어올 때의 값으로 한 번만 판단한다.
-  const entered = useRef({ cardId, checkedAt });
-  if (entered.current.cardId !== cardId) entered.current = { cardId, checkedAt };
   useEffect(() => {
     if (!check || cardId === null || !url) return;
-    if (Date.now() - entered.current.checkedAt < recheckAfterMs) return;
+    // 최신 확인 시각으로 판단한다. 다시 불러온 값이나 보고 결과가 최근이면 멈춘다.
+    if (Date.now() - checkedAt < recheckAfterMs) return;
     const controller = new AbortController();
     const { signal } = controller;
     void (async () => {
@@ -45,5 +43,5 @@ export function useLinkStatusCheck(
       if (!signal.aborted) report.current(data);
     })().catch(() => {});
     return () => controller.abort();
-  }, [check, cardId, url]);
+  }, [check, cardId, url, checkedAt]);
 }
