@@ -8,7 +8,7 @@
     "dev:landing": "pnpm --filter ziper-landing dev",
     "build:landing": "pnpm --filter ziper-landing build",
     "typecheck:landing": "pnpm --filter ziper-landing typecheck",
-    "dev:mobile": "pnpm --filter ziper-mobile start",
+    "dev:mobile": "pnpm --filter ziper-mobile ios",
     "ios:mobile": "pnpm --filter ziper-mobile ios",
     "android:mobile": "pnpm --filter ziper-mobile android",
     "build:ios:mobile": "pnpm --filter ziper-mobile build:ios",

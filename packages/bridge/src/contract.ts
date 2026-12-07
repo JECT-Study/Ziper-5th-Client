@@ -25,6 +25,7 @@ export const capability = {
   external: 'external.open.v1',
   productExtraction: 'product.extract.v1',
   productStatus: 'product.status.v1',
+  ready: 'app.ready.v1',
 } as const;
 
 export function isInternalPath(path: unknown): path is string {
@@ -186,6 +187,7 @@ export const methods = {
   },
   shareReadV1: { input: z.undefined(), output: incomingShare.nullable() },
   shareDismissV1: { input: z.object({ id: idSchema }).strict(), output: done },
+  appReadyV1: { input: z.undefined(), output: done },
 };
 
 export type Method = keyof typeof methods;

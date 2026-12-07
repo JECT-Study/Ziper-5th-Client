@@ -5,24 +5,40 @@ import * as styles from './home.css';
 type RediscoveryBannerProps = {
   count?: number;
   completed?: number | null;
+  /** 저장한 상품이 하나도 없다. 재발견 대신 상품 등록을 권하고, 누르면 onRegister 를 부른다. */
+  empty?: boolean;
   onOpen: () => void;
+  onRegister: () => void;
 };
 
 /**
  * 14일 넘게 안 본 상품 개수 배너. 개수가 0이어도 항상 보여준다.
  * 개수를 불러오는 동안(count 가 없을 때)은 제목 자리만 비워 두어 불러온 뒤 화면이 밀리지 않게 한다.
  * 오늘 모두 처리했으면 처리한 개수(completed)를 보여준다.
+ * 저장한 상품이 없으면(empty) "0개가 기다리고 있어요" 대신 상품 등록을 권한다.
  */
-export function RediscoveryBanner({ count, completed, onOpen }: RediscoveryBannerProps) {
-  const done = count === 0 && completed;
+export function RediscoveryBanner({
+  count,
+  completed,
+  empty = false,
+  onOpen,
+  onRegister,
+}: RediscoveryBannerProps) {
+  const done = !empty && count === 0 && completed;
   const content = (
     <>
       <img className={styles.bannerArt} src={art} alt="" />
       <span className={styles.bannerText}>
         <span className={styles.bannerCaption}>
-          {done ? '오늘의 재발견 완료' : '14일 넘게 안 본 상품'}
+          {empty
+            ? '아직 저장한 상품이 없어요'
+            : done
+              ? '오늘의 재발견 완료'
+              : '14일 넘게 안 본 상품'}
         </span>
-        {count === undefined ? (
+        {empty ? (
+          <strong className={styles.bannerTitle}>첫 상품을 등록해 보세요</strong>
+        ) : count === undefined ? (
           <span className={styles.bannerTitlePending} aria-hidden>
             불러오는 중
           </span>
@@ -36,8 +52,8 @@ export function RediscoveryBanner({ count, completed, onOpen }: RediscoveryBanne
     </>
   );
   return (
-    <section className={styles.bannerSection} aria-label="재발견">
-      <button type="button" className={styles.banner} onClick={onOpen}>
+    <section className={styles.bannerSection} aria-label={empty ? '상품 등록' : '재발견'}>
+      <button type="button" className={styles.banner} onClick={empty ? onRegister : onOpen}>
         {content}
       </button>
     </section>

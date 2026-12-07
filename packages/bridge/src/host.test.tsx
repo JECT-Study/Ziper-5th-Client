@@ -22,6 +22,7 @@ async function productionHost() {
     navigate,
     back: () => false,
     setDepth: () => {},
+    ready: () => {},
     sheets,
   });
   const host = await mountWebView({}, () => false, {

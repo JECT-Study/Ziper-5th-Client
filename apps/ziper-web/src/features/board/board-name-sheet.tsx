@@ -1,5 +1,6 @@
 import { codePointLength } from '@ziper/api/product-fields';
 import { useForm } from '@tanstack/react-form';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import * as v from 'valibot';
 import { BottomSheet, Button, TextField } from '../../components';
@@ -35,7 +36,9 @@ export function BoardNameSheet({ open, backLayer = true, ...props }: BoardNameSh
   // 개발 모드(StrictMode)가 effect 를 두 번 돌리면서 쌓은 칸을 되돌리다 화면 밖까지 뒤로 간다.
   useBackLayer(open && backLayer, props.onClose);
   // 열 때마다 입력을 새로 시작하도록 닫히면 내용을 버린다.
-  return open ? <BoardNameSheetContent {...props} /> : null;
+  return (
+    <AnimatePresence>{open && <BoardNameSheetContent key="sheet" {...props} />}</AnimatePresence>
+  );
 }
 
 function BoardNameSheetContent({

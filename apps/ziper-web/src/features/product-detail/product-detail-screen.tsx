@@ -5,6 +5,7 @@ import {
   useGetProductCardDetail,
 } from '@ziper/api';
 import type { ProductCardDetailResponse } from '@ziper/api/schemas';
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { BridgeError } from '@ziper/bridge/contract';
 import { Button, Footer, HeaderSub, Icon, Modal, showToast } from '../../components';
@@ -457,31 +458,33 @@ export function ProductDetailScreen({
         onSelect={selectAction}
         onClose={closeLayer}
       />
-      {product && view === 'edit' && (
-        <ProductEditForm
-          key={product.cardId}
-          product={product}
-          onSaved={(updated) => {
-            finish();
-            editRecovery.current = null;
-            updateProduct(() => updated);
-            invalidateOthers();
-            setImageRevision((n) => n + 1);
-            setView('detail');
-            setEditToast(showToast('상품 정보 수정을 완료했어요', { compact: true }));
-          }}
-          onBusyChange={(value) => {
-            busy.current = value;
-            setPending(value ? 'edit' : null);
-          }}
-          onReconcile={reconcileEdit}
-          onChecked={(latest) => {
-            editRecovery.current = null;
-            updateProduct(() => latest);
-          }}
-          onCancel={closeLayer}
-        />
-      )}
+      <AnimatePresence>
+        {product && view === 'edit' && (
+          <ProductEditForm
+            key={product.cardId}
+            product={product}
+            onSaved={(updated) => {
+              finish();
+              editRecovery.current = null;
+              updateProduct(() => updated);
+              invalidateOthers();
+              setImageRevision((n) => n + 1);
+              setView('detail');
+              setEditToast(showToast('상품 정보 수정을 완료했어요', { compact: true }));
+            }}
+            onBusyChange={(value) => {
+              busy.current = value;
+              setPending(value ? 'edit' : null);
+            }}
+            onReconcile={reconcileEdit}
+            onChecked={(latest) => {
+              editRecovery.current = null;
+              updateProduct(() => latest);
+            }}
+            onCancel={closeLayer}
+          />
+        )}
+      </AnimatePresence>
       <Modal
         open={view === 'confirm'}
         title="구매 완료 목록으로 이동할까요?"

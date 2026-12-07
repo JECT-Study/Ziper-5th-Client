@@ -7,9 +7,11 @@ iOS는 Xcode와 CocoaPods, Android는 Android SDK와 JDK가 필요합니다.
 
 ```sh
 pnpm dev:web
-pnpm ios:mobile # 또는 android:mobile. 최초 binary 빌드
-pnpm dev:mobile # 이후 개발 서버 재실행
+pnpm dev:mobile # iOS 개발용 앱을 빌드·설치하고 Metro 까지 켠다(= ios:mobile)
+pnpm android:mobile # Android
 ```
+
+개발용 앱(Debug)은 로컬 `.env`·`.env.local` 의 `EXPO_PUBLIC_WEB_URL` 을 쓰고, 비어 있으면 아래 기본 주소로 붙습니다. EAS `production` 빌드는 EAS 서버의 운영 주소(`app.ziper.cc`)가 박혀 있어 Metro·로컬 웹을 보지 않으니, 그 앱이 깔려 있다면 위 명령으로 덮어 설치하세요.
 
 개발 환경의 기본 주소는 iOS에서 `http://localhost:3000`, Android 에뮬레이터에서 `http://10.0.2.2:3000`입니다. 실제 기기를 사용할 때는 웹 서버를 LAN에 바인딩하고 개발 PC의 주소를 지정하세요.
 

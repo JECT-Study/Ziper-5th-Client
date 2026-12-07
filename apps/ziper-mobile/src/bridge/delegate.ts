@@ -22,5 +22,6 @@ export function createDelegate(
     checkProductStatusV1: (input) => invoke('checkProductStatusV1', input),
     shareReadV1: () => invoke('shareReadV1'),
     shareDismissV1: (input) => invoke('shareDismissV1', input),
+    appReadyV1: () => invoke('appReadyV1'),
   };
 }

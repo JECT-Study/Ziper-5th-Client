@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ziper</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        color: #222222;
+        background: #ffffff;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+        line-height: 24px;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 14px;
+        line-height: 22px;
+        color: #808080;
+      }
+      button {
+        height: 48px;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 8px;
+        background: #abf61c;
+        color: #222222;
+        font: inherit;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>인터넷에 연결되어 있지 않아요</h1>
+      <p>연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <button type="button" onclick="location.reload()">다시 시도</button>
+    </main>
+  </body>
+</html>

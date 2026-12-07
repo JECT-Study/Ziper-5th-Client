@@ -1,9 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useRouterState,
+} from '@tanstack/react-router';
 import { onUserChange } from '@ziper/api/http';
-import { useEffect } from 'react';
-import { BridgeProvider, type BridgeProviderConfig } from '../bridge/provider';
-import { Toaster } from '../components';
+import { MotionConfig } from 'motion/react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { BridgeProvider, usePlatform, type BridgeProviderConfig } from '../bridge/provider';
+import { Splash, Toaster } from '../components';
 import { webAuth } from '../features/auth';
 import { ShareEntry } from '../features/product-save/incoming-share';
 import '../styles/global.css';
@@ -20,8 +27,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { title: 'Ziper' },
       { name: 'description', content: 'Ziper 웹 스타터' },
+      // PWA: 홈 화면에 추가했을 때의 이름·상단 색. iOS 는 매니페스트 대신 apple-* 값을 읽는다.
+      { name: 'theme-color', content: '#ffffff' },
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-title', content: 'Ziper' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
     ],
     links: [
+      { rel: 'manifest', href: '/manifest.webmanifest' },
+      { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/icons/favicon-32.png' },
+      { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
       {
         rel: 'stylesheet',
         href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css',
@@ -34,13 +50,68 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 // BridgeProvider 는 config 가 바뀌면 브릿지를 다시 만들므로 모듈에 한 번만 둔다.
 const bridgeConfig: BridgeProviderConfig = { auth: webAuth };
 
+// 앱(WebView) 안에서는 앱이 스피너가 있는 스플래시를 띄우고 기다리므로 웹 스플래시는 그리지 않는다.
+// JS 를 받기 전에 숨겨야 깜빡이지 않아서, HTML 머리에서 바로 판단한다. 앱 판단 기준은 브릿지 runtime 과 같다.
+const hideSplashInApp = `if (typeof window.ReactNativeWebView?.postMessage === 'function') {
+  const style = document.createElement('style');
+  style.textContent = '[data-splash] { display: none !important; }';
+  document.head.appendChild(style);
+}`;
+
+const noop = () => () => {};
+
+/**
+ * 첫 화면(로그인 확인 포함)을 다 불러왔는지. 한 번 끝나면 다시 false 가 되지 않는다.
+ * 서버와 하이드레이션 첫 렌더에서는 늘 false 라서 스플래시가 HTML 에 그려진다.
+ */
+function useFirstLoadDone() {
+  const hydrated = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+  const settled = useRouterState({
+    select: (state) =>
+      state.status === 'idle' &&
+      !state.isLoading &&
+      state.matches.every((match) => match.status !== 'pending'),
+  });
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (hydrated && settled) setDone(true);
+  }, [hydrated, settled]);
+  return done;
+}
+
+function FirstLoad() {
+  const done = useFirstLoadDone();
+  const { platform, status } = usePlatform();
+  // 앱에 첫 화면이 떴다고 알린다. 앱은 이때 스플래시를 걷는다. 브라우저에서는 아무 일도 없다.
+  useEffect(() => {
+    if (done && status === 'native') void platform.ready().catch(() => {});
+  }, [done, status, platform]);
+  return <Splash visible={!done} />;
+}
+
+// PWA 설치에 필요한 서비스 워커. 배포 빌드의 브라우저에서만 켠다.
+// 개발 서버는 HMR 과 엉키고, 앱(WebView) 안에서는 설치할 일이 없다.
+function useServiceWorker() {
+  useEffect(() => {
+    if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+    if ((window as Window & { ReactNativeWebView?: unknown }).ReactNativeWebView) return;
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => onUserChange(() => queryClient.clear()), [queryClient]);
+  useServiceWorker();
 
   return (
     <html lang="ko">
       <head>
+        <script dangerouslySetInnerHTML={{ __html: hideSplashInApp }} />
         <meta
           httpEquiv="Content-Security-Policy"
           content="frame-src 'none'; object-src 'none'; base-uri 'none'"
@@ -48,11 +119,15 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body>
-        <BridgeProvider config={bridgeConfig}>
-          <ShareEntry />
-          <Outlet />
-          <Toaster />
-        </BridgeProvider>
+        {/* 움직임 줄이기를 켠 사용자에게는 크기·위치 변화 없이 투명도만 바꾼다. */}
+        <MotionConfig reducedMotion="user">
+          <BridgeProvider config={bridgeConfig}>
+            <ShareEntry />
+            <Outlet />
+            <FirstLoad />
+            <Toaster />
+          </BridgeProvider>
+        </MotionConfig>
         <Scripts />
       </body>
     </html>
