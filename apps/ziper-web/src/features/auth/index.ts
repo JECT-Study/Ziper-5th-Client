@@ -13,3 +13,8 @@ export { SignupPage } from './ui/signup/SignupPage';
 export { SocialTermsPage } from './ui/signup/SocialTermsPage';
 export { SignupCompletePage } from './ui/signup/SignupCompletePage';
 export { OAuthCallbackPage } from './ui/callback/OAuthCallbackPage';
+// 마이페이지(닉네임·비밀번호 변경)가 가입 화면과 같은 틀과 규칙을 쓴다.
+export { NICKNAME_MAX, passwordSchema } from './model/rules';
+export { StepScreen } from './ui/common/StepScreen';
+export { fields as stepFields } from './ui/common/StepScreen.css';
+export { useNicknameCheck } from './ui/signup/steps/useNicknameCheck';

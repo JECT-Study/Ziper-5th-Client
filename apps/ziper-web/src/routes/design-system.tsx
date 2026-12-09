@@ -14,6 +14,7 @@ import {
   HeaderSub,
   Icon,
   Modal,
+  Radio,
   SegmentedControl,
   SocialLoginButton,
   TextField,
@@ -61,6 +62,7 @@ function DesignSystemPage() {
   const [text, setText] = useState('Text Typing');
   const [box, setBox] = useState('');
   const [checked, setChecked] = useState(true);
+  const [radio, setRadio] = useState('선택지 1');
   const [chip, setChip] = useState('b');
   const [segment, setSegment] = useState<'a' | 'b'>('a');
   const [tab, setTab] = useState<BottomTab>('home');
@@ -174,13 +176,23 @@ function DesignSystemPage() {
         <TextField variant="box" label="Label" placeholder="example@ject6team.net" disabled />
       </Section>
 
-      <Section title="Checkbox · Chip · Segmented">
+      <Section title="Checkbox · Radio · Chip · Segmented">
         <Checkbox checked={checked} onChange={(e) => setChecked(e.target.checked)}>
           [필수] 이용약관 동의
         </Checkbox>
         <Checkbox checked={!checked} onChange={(e) => setChecked(!e.target.checked)}>
           [선택] 마케팅 수신 동의
         </Checkbox>
+        {['선택지 1', '선택지 2'].map((label) => (
+          <Radio
+            key={label}
+            name="design-system-radio"
+            checked={radio === label}
+            onChange={() => setRadio(label)}
+          >
+            {label}
+          </Radio>
+        ))}
         <div className={styles.row}>
           {['a', 'b'].map((id) => (
             <ChipFilter key={id} selected={chip === id} onClick={() => setChip(id)}>

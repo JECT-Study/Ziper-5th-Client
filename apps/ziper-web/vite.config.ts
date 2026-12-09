@@ -2,6 +2,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
 import viteReact from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
+import { readFileSync } from 'node:fs';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vite-plus';
 import { apiDevProxy } from './dev/apiProxy';
@@ -11,8 +12,14 @@ const env = loadEnv('development', process.cwd(), '');
 // Android 는 앱이 뒤로 가면(카카오 로그인 창 등) 네트워크를 끊고, Vite 는 다시 붙을 때 페이지를 새로고침한다.
 // 그러면 진행 중이던 로그인이 사라지므로, Android 로 테스트할 때는 NO_HMR=1 로 연결 자체를 끈다(자동 반영도 꺼진다).
 const ws = env.NO_HMR === '1' ? (false as const) : undefined;
+// 마이페이지에 보여 줄 버전. 스토어에 올라가는 앱 버전(app.json)을 따른다.
+// app.json 을 통째로 import 하면 앱 설정이 웹 번들에 들어가므로 버전 글자만 넣는다.
+const appVersion: string = JSON.parse(
+  readFileSync(new URL('../ziper-mobile/app.json', import.meta.url), 'utf8'),
+).expo.version;
 
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(appVersion) },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],

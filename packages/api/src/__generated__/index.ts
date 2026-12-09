@@ -35,6 +35,7 @@ import type {
 import type {
   BoardListResponse,
   BoardProductListResponse,
+  ChangePasswordRequest,
   CheckNicknameAvailabilityParams,
   CreateBoardRequest,
   CreateBoardResponse,
@@ -53,6 +54,7 @@ import type {
   ImageUploadResponse,
   IssueResponse,
   LogoutRequest,
+  MyProfileResponse,
   NicknameAvailabilityResponse,
   OAuthCodeLoginRequest,
   OAuthLoginRequest,
@@ -80,8 +82,11 @@ import type {
   TrashProductListResponse,
   UpdateBoardRequest,
   UpdateBoardResponse,
+  UpdateNicknameRequest,
+  UpdateNicknameResponse,
   UpdateProductCardRequest,
   UploadImageBody,
+  WithdrawUserRequest,
 } from './index.schemas';
 
 import { http } from '../http';
@@ -6406,4 +6411,558 @@ export const useRemoveProductFromBoard = <TError = ErrorType<unknown>, TContext 
   TContext
 > => {
   return useMutation(getRemoveProductFromBoardMutationOptions(options), queryClient);
+};
+
+export type getMyProfileResponse200 = {
+  data: MyProfileResponse;
+  status: 200;
+};
+
+export type getMyProfileResponseSuccess = getMyProfileResponse200 & {
+  headers: Headers;
+};
+
+export type getMyProfileResponse = getMyProfileResponseSuccess;
+
+export const getGetMyProfileUrl = () => {
+  return `/api/v1/users/me`;
+};
+
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export const getMyProfile = async (
+  options?: Parameters<typeof http>[1],
+): Promise<getMyProfileResponse> => {
+  return http<getMyProfileResponse>(getGetMyProfileUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMyProfileQueryKey = () => {
+  return [`/api/v1/users/me`] as const;
+};
+
+export const getGetMyProfileQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyProfileQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyProfile>>> = ({ signal }) =>
+    getMyProfile({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyProfile>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>;
+export type GetMyProfileQueryError = ErrorType<unknown>;
+
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfile<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyProfile>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfile<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyProfile>>,
+          TError,
+          Awaited<ReturnType<typeof getMyProfile>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfile<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfile<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMyProfileQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export const prefetchGetMyProfileQuery = async <
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetMyProfileQueryOptions(options);
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetMyProfileSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>>;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyProfileQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyProfile>>> = ({ signal }) =>
+    getMyProfile({ signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & {
+    throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never };
+  };
+};
+
+export type GetMyProfileSuspenseQueryResult = NonNullable<Awaited<ReturnType<typeof getMyProfile>>>;
+export type GetMyProfileSuspenseQueryError = ErrorType<unknown>;
+
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfileSuspense<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfileSuspense<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfileSuspense<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).
+ * @summary 내 정보 조회
+ */
+export function useGetMyProfileSuspense<
+  TData = Awaited<ReturnType<typeof getMyProfile>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyProfile>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMyProfileSuspenseQueryOptions(options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type withdrawUserResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type withdrawUserResponseSuccess = withdrawUserResponse204 & {
+  headers: Headers;
+};
+
+export type withdrawUserResponse = withdrawUserResponseSuccess;
+
+export const getWithdrawUserUrl = () => {
+  return `/api/v1/users/me`;
+};
+
+/**
+ * 탈퇴 사유 1개(OTHER는 직접 입력 필수)를 받아 계정과 모든 보드·상품 카드·메모/태그·휴지통·세션 데이터를 30일 유예 없이 즉시 영구 삭제합니다. 삭제 즉시 기존 토큰은 401이 되며, 같은 이메일 또는 같은 소셜 계정은 24시간 동안 다시 가입할 수 없습니다(403 REJOIN_RESTRICTED). 사유는 회원을 식별할 수 없는 통계로만 저장합니다.
+ * @summary 회원 탈퇴
+ */
+export const withdrawUser = async (
+  withdrawUserRequest: WithdrawUserRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<withdrawUserResponse> => {
+  return http<withdrawUserResponse>(getWithdrawUserUrl(), {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(withdrawUserRequest),
+  });
+};
+
+export const getWithdrawUserMutationKey = () => ['withdrawUser'] as const;
+
+export const getWithdrawUserMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof withdrawUser>>,
+    TError,
+    WithdrawUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof withdrawUser>>,
+  TError,
+  WithdrawUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getWithdrawUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof withdrawUser>>,
+    WithdrawUserMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return withdrawUser(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type WithdrawUserMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawUser>>>;
+export type WithdrawUserMutationBody = WithdrawUserRequest;
+export type WithdrawUserMutationError = ErrorType<unknown>;
+export type WithdrawUserMutationVariables = { data: WithdrawUserRequest };
+
+/**
+ * 탈퇴 사유 1개(OTHER는 직접 입력 필수)를 받아 계정과 모든 보드·상품 카드·메모/태그·휴지통·세션 데이터를 30일 유예 없이 즉시 영구 삭제합니다. 삭제 즉시 기존 토큰은 401이 되며, 같은 이메일 또는 같은 소셜 계정은 24시간 동안 다시 가입할 수 없습니다(403 REJOIN_RESTRICTED). 사유는 회원을 식별할 수 없는 통계로만 저장합니다.
+ * @summary 회원 탈퇴
+ */
+export const useWithdrawUser = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof withdrawUser>>,
+      TError,
+      WithdrawUserMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof withdrawUser>>,
+  TError,
+  WithdrawUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getWithdrawUserMutationOptions(options), queryClient);
+};
+
+export type changeNicknameResponse200 = {
+  data: UpdateNicknameResponse;
+  status: 200;
+};
+
+export type changeNicknameResponseSuccess = changeNicknameResponse200 & {
+  headers: Headers;
+};
+
+export type changeNicknameResponse = changeNicknameResponseSuccess;
+
+export const getChangeNicknameUrl = () => {
+  return `/api/v1/users/me/nickname`;
+};
+
+/**
+ * 한글·영문·숫자 2~10자(공백·특수문자 불가) 규칙과 다른 회원과의 중복을 검사한 뒤 닉네임을 변경합니다. 현재 닉네임과 같으면 변경 없이 성공합니다. 형식 오류는 400 INVALID_NICKNAME, 중복은 409 DUPLICATE_NICKNAME입니다.
+ * @summary 닉네임 변경
+ */
+export const changeNickname = async (
+  updateNicknameRequest: UpdateNicknameRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<changeNicknameResponse> => {
+  return http<changeNicknameResponse>(getChangeNicknameUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateNicknameRequest),
+  });
+};
+
+export const getChangeNicknameMutationKey = () => ['changeNickname'] as const;
+
+export const getChangeNicknameMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeNickname>>,
+    TError,
+    ChangeNicknameMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeNickname>>,
+  TError,
+  ChangeNicknameMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangeNicknameMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeNickname>>,
+    ChangeNicknameMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changeNickname(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeNicknameMutationResult = NonNullable<Awaited<ReturnType<typeof changeNickname>>>;
+export type ChangeNicknameMutationBody = UpdateNicknameRequest;
+export type ChangeNicknameMutationError = ErrorType<unknown>;
+export type ChangeNicknameMutationVariables = { data: UpdateNicknameRequest };
+
+/**
+ * 한글·영문·숫자 2~10자(공백·특수문자 불가) 규칙과 다른 회원과의 중복을 검사한 뒤 닉네임을 변경합니다. 현재 닉네임과 같으면 변경 없이 성공합니다. 형식 오류는 400 INVALID_NICKNAME, 중복은 409 DUPLICATE_NICKNAME입니다.
+ * @summary 닉네임 변경
+ */
+export const useChangeNickname = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof changeNickname>>,
+      TError,
+      ChangeNicknameMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof changeNickname>>,
+  TError,
+  ChangeNicknameMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangeNicknameMutationOptions(options), queryClient);
+};
+
+export type changePasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type changePasswordResponseSuccess = changePasswordResponse204 & {
+  headers: Headers;
+};
+
+export type changePasswordResponse = changePasswordResponseSuccess;
+
+export const getChangePasswordUrl = () => {
+  return `/api/v1/users/me/password`;
+};
+
+/**
+ * 이메일 가입 계정의 현재 비밀번호를 검증한 뒤 새 비밀번호로 변경합니다. 소셜 전용 계정은 변경할 수 없습니다.
+ * @summary 비밀번호 변경
+ */
+export const changePassword = async (
+  changePasswordRequest: ChangePasswordRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<changePasswordResponse> => {
+  return http<changePasswordResponse>(getChangePasswordUrl(), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changePasswordRequest),
+  });
+};
+
+export const getChangePasswordMutationKey = () => ['changePassword'] as const;
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    ChangePasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getChangePasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    ChangePasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changePassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>;
+export type ChangePasswordMutationBody = ChangePasswordRequest;
+export type ChangePasswordMutationError = ErrorType<unknown>;
+export type ChangePasswordMutationVariables = { data: ChangePasswordRequest };
+
+/**
+ * 이메일 가입 계정의 현재 비밀번호를 검증한 뒤 새 비밀번호로 변경합니다. 소셜 전용 계정은 변경할 수 없습니다.
+ * @summary 비밀번호 변경
+ */
+export const useChangePassword = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof changePassword>>,
+      TError,
+      ChangePasswordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  ChangePasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options), queryClient);
 };

@@ -12,6 +12,7 @@ import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from 'ms
 import type {
   BoardListResponse,
   BoardProductListResponse,
+  ChangePasswordRequest,
   CreateBoardRequest,
   CreateBoardResponse,
   CreateProductCardRequest,
@@ -26,6 +27,7 @@ import type {
   ImageUploadResponse,
   IssueResponse,
   LogoutRequest,
+  MyProfileResponse,
   NicknameAvailabilityResponse,
   OAuthCodeLoginRequest,
   OAuthLoginRequest,
@@ -53,8 +55,11 @@ import type {
   TrashProductListResponse,
   UpdateBoardRequest,
   UpdateBoardResponse,
+  UpdateNicknameRequest,
+  UpdateNicknameResponse,
   UpdateProductCardRequest,
   UploadImageBody,
+  WithdrawUserRequest,
 } from './index.schemas';
 
 export const getListTagsResponseMock = (
@@ -861,6 +866,41 @@ export const getGetRestoreBoardsResponseMock = (
       name: faker.string.alpha({ length: { min: 10, max: 20 } }),
     }),
   ),
+  ...overrideResponse,
+});
+
+export const getGetMyProfileResponseMock = (
+  overrideResponse: Partial<Extract<MyProfileResponse, object>> = {},
+): MyProfileResponse => ({
+  userId: faker.number.int(),
+  nickname: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  email: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  authProvider: faker.helpers.arrayElement(['EMAIL', 'KAKAO', 'NAVER', 'APPLE'] as const),
+  hasPassword: faker.datatype.boolean(),
+  agreements: {
+    termsOfService: faker.datatype.boolean(),
+    privacyPolicy: faker.datatype.boolean(),
+    marketing: faker.datatype.boolean(),
+    termsAgreedAt: faker.helpers.arrayElement([
+      new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
+      null,
+    ]),
+    privacyAgreedAt: faker.helpers.arrayElement([
+      new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
+      null,
+    ]),
+    marketingAgreedAt: faker.helpers.arrayElement([
+      new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
+      null,
+    ]),
+  },
+  ...overrideResponse,
+});
+
+export const getChangeNicknameResponseMock = (
+  overrideResponse: Partial<Extract<UpdateNicknameResponse, object>> = {},
+): UpdateNicknameResponse => ({
+  nickname: faker.string.alpha({ length: { min: 10, max: 20 } }),
   ...overrideResponse,
 });
 
@@ -1778,6 +1818,96 @@ export const getRemoveProductFromBoardMockHandler = (
     options,
   );
 };
+
+export const getGetMyProfileMockHandler = (
+  overrideResponse?:
+    | MyProfileResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<MyProfileResponse> | MyProfileResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/v1/users/me',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetMyProfileResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getWithdrawUserMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, WithdrawUserRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<PathParams, WithdrawUserRequest>(
+    '*/api/v1/users/me',
+    async (info: Parameters<HttpResponseResolver<PathParams, WithdrawUserRequest>>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getChangeNicknameMockHandler = (
+  overrideResponse?:
+    | UpdateNicknameResponse
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, UpdateNicknameRequest>>[0],
+      ) => Promise<UpdateNicknameResponse> | UpdateNicknameResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.patch<PathParams, UpdateNicknameRequest>(
+    '*/api/v1/users/me/nickname',
+    async (info: Parameters<HttpResponseResolver<PathParams, UpdateNicknameRequest>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getChangeNicknameResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getChangePasswordMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.patch<PathParams, ChangePasswordRequest>(
+    '*/api/v1/users/me/password',
+    async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getZiperAPIMock = () => [
   getListTagsMockHandler(),
   getCreateTagMockHandler(),
@@ -1818,4 +1948,8 @@ export const getZiperAPIMock = () => [
   getDeleteTrashProductsMockHandler(),
   getGetRestoreBoardsMockHandler(),
   getRemoveProductFromBoardMockHandler(),
+  getGetMyProfileMockHandler(),
+  getWithdrawUserMockHandler(),
+  getChangeNicknameMockHandler(),
+  getChangePasswordMockHandler(),
 ];

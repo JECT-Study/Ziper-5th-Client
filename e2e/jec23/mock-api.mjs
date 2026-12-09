@@ -99,6 +99,10 @@ const seedTrash = () => [
   { ...product(22, '와이드 데님 팬츠', 52000, []), shop: null, daysRemaining: 3 },
 ];
 let trash = seedTrash();
+// 마이페이지(JEC-25) 내 정보. '우사기'는 다른 회원이 쓰는 닉네임이다.
+const seedMe = () => ({ nickname: '집어21', password: 'Jec23Fixture!' });
+let me = seedMe();
+const takenNicknames = ['우사기'];
 let nextUpdatedOrder = 1;
 let dropMutationReplies = false;
 let failMutationStatusRead = false;
@@ -216,6 +220,7 @@ createServer(async (req, res) => {
       session = null;
       boards = seedBoards();
       trash = seedTrash();
+      me = seedMe();
       deleteBoardOnEdit = searchParams.get('deleteBoardOnEdit') === '1';
       boardChoicesRefreshStatus =
         searchParams.get('boardChoicesRefreshStatus') ??
@@ -454,6 +459,54 @@ createServer(async (req, res) => {
         })),
         purchasedSummary,
       });
+    }
+    if (method === 'GET' && pathname === '/api/v1/users/me') {
+      return json(200, {
+        userId: 1,
+        nickname: me.nickname,
+        email: 'ject6team@gmail.com',
+        authProvider: 'EMAIL',
+        hasPassword: true,
+        agreements: { termsOfService: true, privacyPolicy: true, marketing: false },
+      });
+    }
+    if (method === 'GET' && pathname === '/api/v1/users/nickname/availability') {
+      const nickname = searchParams.get('nickname') ?? '';
+      return json(200, {
+        available: nickname !== me.nickname && !takenNicknames.includes(nickname),
+      });
+    }
+    if (method === 'PATCH' && pathname === '/api/v1/users/me/nickname') {
+      const { nickname } = (await readJson(req)) ?? {};
+      if (!/^[가-힣a-zA-Z0-9]{2,10}$/.test(nickname ?? ''))
+        return json(400, { code: 'INVALID_NICKNAME' });
+      if (takenNicknames.includes(nickname)) return json(409, { code: 'DUPLICATE_NICKNAME' });
+      me.nickname = nickname;
+      return json(200, { nickname });
+    }
+    if (method === 'PATCH' && pathname === '/api/v1/users/me/password') {
+      const { currentPassword, newPassword } = (await readJson(req)) ?? {};
+      if (currentPassword !== me.password)
+        return json(400, {
+          code: 'CURRENT_PASSWORD_MISMATCH',
+          detail: '현재 비밀번호가 일치하지 않습니다.',
+        });
+      if (newPassword === me.password) return json(400, { code: 'SAME_AS_CURRENT_PASSWORD' });
+      me.password = newPassword;
+      res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+      console.log(method, pathname, 204);
+      return;
+    }
+    if (method === 'DELETE' && pathname === '/api/v1/users/me') {
+      const { reason, reasonDetail } = (await readJson(req)) ?? {};
+      if (!reason || (reason === 'OTHER' && !reasonDetail?.trim()))
+        return json(400, { code: 'INVALID_REQUEST' });
+      // 계정이 지워지면 기존 토큰은 모두 401 이다.
+      expiredSession = true;
+      session = null;
+      res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+      console.log(method, pathname, 204);
+      return;
     }
     if (method === 'GET' && pathname === '/api/v1/trash/products') {
       return json(200, {
