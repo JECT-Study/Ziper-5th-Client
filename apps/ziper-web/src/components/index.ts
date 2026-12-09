@@ -8,6 +8,7 @@ export { ButtonGroup, Footer } from './Footer';
 export { HeaderIconButton, HeaderMain, HeaderSub } from './Header';
 export { Icon, Spinner, type IconName } from './Icon';
 export { Modal } from './Modal';
+export { Radio } from './Radio';
 export { SegmentedControl } from './SegmentedControl';
 export { Splash } from './Splash';
 export { SocialLoginButton, type SocialProvider } from './SocialLoginButton';

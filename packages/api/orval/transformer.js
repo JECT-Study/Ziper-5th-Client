@@ -13,6 +13,7 @@ const operationIds = {
   getProducts: 'getTrashProducts',
   permanentlyDeleteProducts: 'deleteTrashProducts',
   restoreProduct: 'restoreTrashProduct',
+  withdraw: 'withdrawUser',
 };
 
 // 스펙은 모두 200 으로 적는다.
@@ -30,6 +31,7 @@ const successStatus = {
   deleteProductCard: '204',
   deleteBoard: '204',
   deleteTag: '204',
+  changePassword: '204',
 };
 
 const fallbackIcons = ['TOP', 'PANTS', 'SKIRT', 'ACCESSORY', 'BEAUTY'];

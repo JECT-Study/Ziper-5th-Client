@@ -1241,6 +1241,104 @@ export interface PermanentlyDeleteTrashProductsRequest {
   productIds: number[];
 }
 
+/**
+ * 가입 유형 (EMAIL | KAKAO | NAVER | APPLE)
+ */
+export type MyProfileResponseAuthProvider = 'EMAIL' | 'KAKAO' | 'NAVER' | 'APPLE';
+/**
+ * 약관 동의 상태
+ */
+export interface MyProfileAgreements {
+  /** 서비스 이용약관 동의 여부 */
+  termsOfService: boolean;
+  /** 개인정보 처리방침 동의 여부 */
+  privacyPolicy: boolean;
+  /** 마케팅 정보 수신 동의 여부 */
+  marketing: boolean;
+  /**
+   * 서비스 이용약관 동의 시각 (UTC ISO-8601, 미동의 시 null)
+   * @nullable
+   */
+  termsAgreedAt?: Date | null;
+  /**
+   * 개인정보 처리방침 동의 시각 (UTC ISO-8601, 미동의 시 null)
+   * @nullable
+   */
+  privacyAgreedAt?: Date | null;
+  /**
+   * 마케팅 동의 시각 (UTC ISO-8601, 미동의 시 null)
+   * @nullable
+   */
+  marketingAgreedAt?: Date | null;
+}
+
+/**
+ * 마이페이지 내 정보
+ */
+export interface MyProfileResponse {
+  /** 회원 ID */
+  userId: number;
+  /** 닉네임 */
+  nickname: string;
+  /**
+   * 이메일 (이메일을 제공하지 않은 소셜 계정은 null)
+   * @nullable
+   */
+  email?: string | null;
+  /** 가입 유형 (EMAIL | KAKAO | NAVER | APPLE) */
+  authProvider: MyProfileResponseAuthProvider;
+  /** 비밀번호 보유 여부 (비밀번호 변경 메뉴 노출 판단용) */
+  hasPassword: boolean;
+  agreements: MyProfileAgreements;
+}
+
+/**
+ * 닉네임 변경 요청
+ */
+export interface UpdateNicknameRequest {
+  /** 새 닉네임 (한글·영문·숫자 2~10자, 공백·특수문자 불가) */
+  nickname: string;
+}
+
+/**
+ * 닉네임 변경 결과
+ */
+export interface UpdateNicknameResponse {
+  /** 변경된 닉네임 */
+  nickname: string;
+}
+
+/**
+ * 비밀번호 변경 요청
+ */
+export interface ChangePasswordRequest {
+  /** 현재 비밀번호 */
+  currentPassword: string;
+  /** 새 비밀번호 (영문·숫자·특수문자를 각각 1자 이상 포함한 공백 없는 8~64자) */
+  newPassword: string;
+}
+
+/**
+ * 탈퇴 사유 (RARELY_USED: 앱을 자주 사용하지 않아요 | HARD_TO_USE: 원하는 기능을 찾기 어려워요 | INCONVENIENT_SAVING: 상품 저장 과정이 불편해요 | OTHER: 기타)
+ */
+export type WithdrawUserRequestReason =
+  | 'RARELY_USED'
+  | 'HARD_TO_USE'
+  | 'INCONVENIENT_SAVING'
+  | 'OTHER';
+/**
+ * 회원 탈퇴 요청
+ */
+export interface WithdrawUserRequest {
+  /** 탈퇴 사유 (RARELY_USED: 앱을 자주 사용하지 않아요 | HARD_TO_USE: 원하는 기능을 찾기 어려워요 | INCONVENIENT_SAVING: 상품 저장 과정이 불편해요 | OTHER: 기타) */
+  reason: WithdrawUserRequestReason;
+  /**
+   * 기타 사유 직접 입력 (reason이 OTHER일 때 필수, 앞뒤 공백 제거 후 1~100자. 다른 사유에서는 무시)
+   * @nullable
+   */
+  reasonDetail?: string | null;
+}
+
 export type UploadImageBody = {
   /** 업로드할 이미지 파일 (image/jpeg, image/png, image/webp, 최대 5MB) */
   file: Blob | File;

@@ -22,6 +22,9 @@ import { Route as ApptabsMyRouteImport } from './routes/_app/(tabs)/my'
 import { Route as ApptabsRediscoverRouteImport } from './routes/_app/(tabs)/rediscover'
 import { Route as AppBoardsBoardIdRouteImport } from './routes/_app/boards/$boardId'
 import { Route as AppBoardsPurchasedRouteImport } from './routes/_app/boards/purchased'
+import { Route as AppMyNicknameRouteImport } from './routes/_app/my/nickname'
+import { Route as AppMyPasswordRouteImport } from './routes/_app/my/password'
+import { Route as AppMyWithdrawRouteImport } from './routes/_app/my/withdraw'
 import { Route as AppProductsCardIdRouteImport } from './routes/_app/products/$cardId'
 import { Route as AppProductsNewRouteImport } from './routes/_app/products/new'
 import { Route as AppProductsSharedRouteImport } from './routes/_app/products/shared'
@@ -92,6 +95,21 @@ const AppBoardsPurchasedRoute = AppBoardsPurchasedRouteImport.update({
   path: '/boards/purchased',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppMyNicknameRoute = AppMyNicknameRouteImport.update({
+  id: '/my/nickname',
+  path: '/my/nickname',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMyPasswordRoute = AppMyPasswordRouteImport.update({
+  id: '/my/password',
+  path: '/my/password',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMyWithdrawRoute = AppMyWithdrawRouteImport.update({
+  id: '/my/withdraw',
+  path: '/my/withdraw',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppProductsCardIdRoute = AppProductsCardIdRouteImport.update({
   id: '/products/$cardId',
   path: '/products/$cardId',
@@ -131,6 +149,9 @@ export interface FileRoutesByFullPath {
   '/rediscover': typeof ApptabsRediscoverRoute
   '/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/boards/purchased': typeof AppBoardsPurchasedRoute
+  '/my/nickname': typeof AppMyNicknameRoute
+  '/my/password': typeof AppMyPasswordRoute
+  '/my/withdraw': typeof AppMyWithdrawRoute
   '/products/$cardId': typeof AppProductsCardIdRoute
   '/products/new': typeof AppProductsNewRoute
   '/products/shared': typeof AppProductsSharedRoute
@@ -149,6 +170,9 @@ export interface FileRoutesByTo {
   '/rediscover': typeof ApptabsRediscoverRoute
   '/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/boards/purchased': typeof AppBoardsPurchasedRoute
+  '/my/nickname': typeof AppMyNicknameRoute
+  '/my/password': typeof AppMyPasswordRoute
+  '/my/withdraw': typeof AppMyWithdrawRoute
   '/products/$cardId': typeof AppProductsCardIdRoute
   '/products/new': typeof AppProductsNewRoute
   '/products/shared': typeof AppProductsSharedRoute
@@ -170,6 +194,9 @@ export interface FileRoutesById {
   '/_app/(tabs)/rediscover': typeof ApptabsRediscoverRoute
   '/_app/boards/$boardId': typeof AppBoardsBoardIdRoute
   '/_app/boards/purchased': typeof AppBoardsPurchasedRoute
+  '/_app/my/nickname': typeof AppMyNicknameRoute
+  '/_app/my/password': typeof AppMyPasswordRoute
+  '/_app/my/withdraw': typeof AppMyWithdrawRoute
   '/_app/products/$cardId': typeof AppProductsCardIdRoute
   '/_app/products/new': typeof AppProductsNewRoute
   '/_app/products/shared': typeof AppProductsSharedRoute
@@ -192,6 +219,9 @@ export interface FileRouteTypes {
     | '/rediscover'
     | '/boards/$boardId'
     | '/boards/purchased'
+    | '/my/nickname'
+    | '/my/password'
+    | '/my/withdraw'
     | '/products/$cardId'
     | '/products/new'
     | '/products/shared'
@@ -210,6 +240,9 @@ export interface FileRouteTypes {
     | '/rediscover'
     | '/boards/$boardId'
     | '/boards/purchased'
+    | '/my/nickname'
+    | '/my/password'
+    | '/my/withdraw'
     | '/products/$cardId'
     | '/products/new'
     | '/products/shared'
@@ -230,6 +263,9 @@ export interface FileRouteTypes {
     | '/_app/(tabs)/rediscover'
     | '/_app/boards/$boardId'
     | '/_app/boards/purchased'
+    | '/_app/my/nickname'
+    | '/_app/my/password'
+    | '/_app/my/withdraw'
     | '/_app/products/$cardId'
     | '/_app/products/new'
     | '/_app/products/shared'
@@ -342,6 +378,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBoardsPurchasedRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/my/nickname': {
+      id: '/_app/my/nickname'
+      path: '/my/nickname'
+      fullPath: '/my/nickname'
+      preLoaderRoute: typeof AppMyNicknameRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/my/password': {
+      id: '/_app/my/password'
+      path: '/my/password'
+      fullPath: '/my/password'
+      preLoaderRoute: typeof AppMyPasswordRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/my/withdraw': {
+      id: '/_app/my/withdraw'
+      path: '/my/withdraw'
+      fullPath: '/my/withdraw'
+      preLoaderRoute: typeof AppMyWithdrawRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/products/$cardId': {
       id: '/_app/products/$cardId'
       path: '/products/$cardId'
@@ -386,6 +443,9 @@ interface AppRouteRouteChildren {
   ApptabsRediscoverRoute: typeof ApptabsRediscoverRoute
   AppBoardsBoardIdRoute: typeof AppBoardsBoardIdRoute
   AppBoardsPurchasedRoute: typeof AppBoardsPurchasedRoute
+  AppMyNicknameRoute: typeof AppMyNicknameRoute
+  AppMyPasswordRoute: typeof AppMyPasswordRoute
+  AppMyWithdrawRoute: typeof AppMyWithdrawRoute
   AppProductsCardIdRoute: typeof AppProductsCardIdRoute
   AppProductsNewRoute: typeof AppProductsNewRoute
   AppProductsSharedRoute: typeof AppProductsSharedRoute
@@ -399,6 +459,9 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   ApptabsRediscoverRoute: ApptabsRediscoverRoute,
   AppBoardsBoardIdRoute: AppBoardsBoardIdRoute,
   AppBoardsPurchasedRoute: AppBoardsPurchasedRoute,
+  AppMyNicknameRoute: AppMyNicknameRoute,
+  AppMyPasswordRoute: AppMyPasswordRoute,
+  AppMyWithdrawRoute: AppMyWithdrawRoute,
   AppProductsCardIdRoute: AppProductsCardIdRoute,
   AppProductsNewRoute: AppProductsNewRoute,
   AppProductsSharedRoute: AppProductsSharedRoute,

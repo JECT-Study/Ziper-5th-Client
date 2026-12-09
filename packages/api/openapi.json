@@ -71,6 +71,10 @@
     {
       "name": "휴지통",
       "description": "삭제된 상품 카드의 보드 선택 복구 API"
+    },
+    {
+      "name": "마이페이지",
+      "description": "내 정보 조회 및 프로필 수정 API"
     }
   ],
   "paths": {
@@ -1353,6 +1357,100 @@
             "example": 10
           }
         ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": ["마이페이지"],
+        "summary": "내 정보 조회",
+        "description": "로그인한 회원의 닉네임, 이메일(이메일 미제공 소셜 계정은 null), 가입 유형, 비밀번호 보유 여부, 약관 동의 상태를 조회합니다. 개인정보이므로 캐시하지 않습니다(Cache-Control: no-store).",
+        "operationId": "getMyProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["회원"],
+        "summary": "회원 탈퇴",
+        "description": "탈퇴 사유 1개(OTHER는 직접 입력 필수)를 받아 계정과 모든 보드·상품 카드·메모/태그·휴지통·세션 데이터를 30일 유예 없이 즉시 영구 삭제합니다. 삭제 즉시 기존 토큰은 401이 되며, 같은 이메일 또는 같은 소셜 계정은 24시간 동안 다시 가입할 수 없습니다(403 REJOIN_RESTRICTED). 사유는 회원을 식별할 수 없는 통계로만 저장합니다.",
+        "operationId": "withdraw",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "탈퇴 완료"
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/nickname": {
+      "patch": {
+        "tags": ["마이페이지"],
+        "summary": "닉네임 변경",
+        "description": "한글·영문·숫자 2~10자(공백·특수문자 불가) 규칙과 다른 회원과의 중복을 검사한 뒤 닉네임을 변경합니다. 현재 닉네임과 같으면 변경 없이 성공합니다. 형식 오류는 400 INVALID_NICKNAME, 중복은 409 DUPLICATE_NICKNAME입니다.",
+        "operationId": "changeNickname",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNicknameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateNicknameResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/password": {
+      "patch": {
+        "tags": ["회원"],
+        "summary": "비밀번호 변경",
+        "description": "이메일 가입 계정의 현재 비밀번호를 검증한 뒤 새 비밀번호로 변경합니다. 소셜 전용 계정은 변경할 수 없습니다.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3278,6 +3376,139 @@
           }
         },
         "required": ["productIds"]
+      },
+      "MyProfileResponse": {
+        "type": "object",
+        "description": "마이페이지 내 정보",
+        "properties": {
+          "userId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "회원 ID",
+            "example": 1
+          },
+          "nickname": {
+            "type": "string",
+            "description": "닉네임",
+            "example": "감자"
+          },
+          "email": {
+            "type": ["string", "null"],
+            "description": "이메일 (이메일을 제공하지 않은 소셜 계정은 null)",
+            "example": "member@example.com"
+          },
+          "authProvider": {
+            "type": "string",
+            "description": "가입 유형 (EMAIL | KAKAO | NAVER | APPLE)",
+            "enum": ["EMAIL", "KAKAO", "NAVER", "APPLE"],
+            "example": "EMAIL"
+          },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "비밀번호 보유 여부 (비밀번호 변경 메뉴 노출 판단용)",
+            "example": true
+          },
+          "agreements": {
+            "$ref": "#/components/schemas/MyProfileAgreements"
+          }
+        },
+        "required": ["userId", "nickname", "authProvider", "hasPassword", "agreements"]
+      },
+      "MyProfileAgreements": {
+        "type": "object",
+        "description": "약관 동의 상태",
+        "properties": {
+          "termsOfService": {
+            "type": "boolean",
+            "description": "서비스 이용약관 동의 여부",
+            "example": true
+          },
+          "privacyPolicy": {
+            "type": "boolean",
+            "description": "개인정보 처리방침 동의 여부",
+            "example": true
+          },
+          "marketing": {
+            "type": "boolean",
+            "description": "마케팅 정보 수신 동의 여부",
+            "example": false
+          },
+          "termsAgreedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "서비스 이용약관 동의 시각 (UTC ISO-8601, 미동의 시 null)"
+          },
+          "privacyAgreedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "개인정보 처리방침 동의 시각 (UTC ISO-8601, 미동의 시 null)"
+          },
+          "marketingAgreedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "마케팅 동의 시각 (UTC ISO-8601, 미동의 시 null)"
+          }
+        },
+        "required": ["termsOfService", "privacyPolicy", "marketing"]
+      },
+      "UpdateNicknameRequest": {
+        "type": "object",
+        "description": "닉네임 변경 요청",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "description": "새 닉네임 (한글·영문·숫자 2~10자, 공백·특수문자 불가)",
+            "example": "감자"
+          }
+        },
+        "required": ["nickname"]
+      },
+      "UpdateNicknameResponse": {
+        "type": "object",
+        "description": "닉네임 변경 결과",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "description": "변경된 닉네임",
+            "example": "감자"
+          }
+        },
+        "required": ["nickname"]
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "description": "비밀번호 변경 요청",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "현재 비밀번호",
+            "example": "abcd1234!"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "새 비밀번호 (영문·숫자·특수문자를 각각 1자 이상 포함한 공백 없는 8~64자)",
+            "example": "efgh5678@"
+          }
+        },
+        "required": ["currentPassword", "newPassword"]
+      },
+      "WithdrawUserRequest": {
+        "type": "object",
+        "description": "회원 탈퇴 요청",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "탈퇴 사유 (RARELY_USED: 앱을 자주 사용하지 않아요 | HARD_TO_USE: 원하는 기능을 찾기 어려워요 | INCONVENIENT_SAVING: 상품 저장 과정이 불편해요 | OTHER: 기타)",
+            "enum": ["RARELY_USED", "HARD_TO_USE", "INCONVENIENT_SAVING", "OTHER"],
+            "example": "OTHER"
+          },
+          "reasonDetail": {
+            "type": ["string", "null"],
+            "description": "기타 사유 직접 입력 (reason이 OTHER일 때 필수, 앞뒤 공백 제거 후 1~100자. 다른 사유에서는 무시)",
+            "example": "필요한 기능이 없어 사용하지 않아요"
+          }
+        },
+        "required": ["reason"]
       }
     },
     "securitySchemes": {
