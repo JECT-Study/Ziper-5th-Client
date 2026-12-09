@@ -93,6 +93,12 @@ const rediscoveryDto = ({
 const imageSvg = (color) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#${color}"/></svg>`;
 let cards = seed();
+// 휴지통(JEC-83) 상품. 복구하면 cards 로 돌아간다.
+const seedTrash = () => [
+  { ...product(21, '오버핏 울 블렌드 니트 가디건', 39000, []), daysRemaining: 27 },
+  { ...product(22, '와이드 데님 팬츠', 52000, []), shop: null, daysRemaining: 3 },
+];
+let trash = seedTrash();
 let nextUpdatedOrder = 1;
 let dropMutationReplies = false;
 let failMutationStatusRead = false;
@@ -209,6 +215,7 @@ createServer(async (req, res) => {
       requireLogin = searchParams.get('auth') === 'email';
       session = null;
       boards = seedBoards();
+      trash = seedTrash();
       deleteBoardOnEdit = searchParams.get('deleteBoardOnEdit') === '1';
       boardChoicesRefreshStatus =
         searchParams.get('boardChoicesRefreshStatus') ??
@@ -447,6 +454,65 @@ createServer(async (req, res) => {
         })),
         purchasedSummary,
       });
+    }
+    if (method === 'GET' && pathname === '/api/v1/trash/products') {
+      return json(200, {
+        items: trash.map(({ cardId, shop, productTitle, price, imageUrl, daysRemaining }) => ({
+          cardId,
+          shop,
+          productTitle,
+          price,
+          imageUrl,
+          daysRemaining,
+        })),
+      });
+    }
+    if (method === 'DELETE' && pathname === '/api/v1/trash/products') {
+      const { productIds } = (await readJson(req)) ?? {};
+      if (!Array.isArray(productIds) || productIds.length === 0)
+        return json(400, { code: 'INVALID_PRODUCT_CARD_INPUT' });
+      if (!productIds.every((id) => trash.some((card) => card.cardId === id)))
+        return json(404, {
+          code: 'PRODUCT_CARD_NOT_FOUND',
+          detail: '상품 카드를 찾을 수 없습니다.',
+        });
+      trash = trash.filter((card) => !productIds.includes(card.cardId));
+      res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+      console.log(method, pathname, 204);
+      return;
+    }
+    const trashPath = /^\/api\/v1\/trash\/products\/(\d+)\/(restore-boards|restore)$/.exec(
+      pathname,
+    );
+    if (trashPath) {
+      const card = trash.find(({ cardId }) => cardId === Number(trashPath[1]));
+      if (!card)
+        return json(404, {
+          code: 'PRODUCT_CARD_NOT_FOUND',
+          detail: '상품 카드를 찾을 수 없습니다.',
+        });
+      if (method === 'GET' && trashPath[2] === 'restore-boards') {
+        return json(200, { boards: boards.map(({ boardId, name }) => ({ boardId, name })) });
+      }
+      if (method === 'POST' && trashPath[2] === 'restore') {
+        const { targetBoardIds } = (await readJson(req)) ?? {};
+        if (!Array.isArray(targetBoardIds) || targetBoardIds.length === 0)
+          return json(400, { code: 'INVALID_PRODUCT_CARD_INPUT' });
+        if (!targetBoardIds.every((id) => boards.some((board) => board.boardId === id)))
+          return json(404, { code: 'BOARD_NOT_FOUND', detail: '보드를 찾을 수 없습니다.' });
+        trash = trash.filter((item) => item !== card);
+        const { daysRemaining: _, ...restored } = card;
+        // 복구는 보드 연결을 새로 만든다. 최근순 맨 위에 오게 새 순번을 준다.
+        const order = nextUpdatedOrder++;
+        cards.push({
+          ...restored,
+          updatedOrder: order,
+          boardLinks: new Map(targetBoardIds.map((id) => [id, order])),
+        });
+        res.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+        console.log(method, pathname, 204);
+        return;
+      }
     }
     if (method === 'GET' && pathname === '/api/v1/products/purchased') {
       const cursor = searchParams.get('cursor');

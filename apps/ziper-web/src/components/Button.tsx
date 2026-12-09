@@ -4,7 +4,7 @@ import { Icon, Spinner, type IconName } from './Icon';
 import * as styles from './Button.css';
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
   /** large 48 · medium 40 · small 32. large·medium 은 부모 너비를 채운다. */
   size?: 'large' | 'medium' | 'small';
   loading?: boolean;

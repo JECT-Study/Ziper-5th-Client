@@ -32,6 +32,7 @@ import type {
   OAuthLoginResponse,
   OAuthSignupRequest,
   OpenOriginalResponse,
+  PermanentlyDeleteTrashProductsRequest,
   ProductCardDetailResponse,
   ProductLinkReportRequest,
   ProductLinkStatusResponse,
@@ -42,11 +43,14 @@ import type {
   RediscoveryCardListResponse,
   RediscoveryReportRequest,
   RediscoveryReportResponse,
+  RestoreBoardListResponse,
+  RestoreTrashProductRequest,
   StatusResponse,
   TagListResponse,
   TagResponse,
   TokenReissueRequest,
   TokenResponse,
+  TrashProductListResponse,
   UpdateBoardRequest,
   UpdateBoardResponse,
   UpdateProductCardRequest,
@@ -828,6 +832,35 @@ export const getGetRediscoveryReportResponseMock = (
   deleteCount: faker.number.int(),
   deleteTotalPrice: faker.number.int(),
   totalProcessedCount: faker.number.int(),
+  ...overrideResponse,
+});
+
+export const getGetTrashProductsResponseMock = (
+  overrideResponse: Partial<Extract<TrashProductListResponse, object>> = {},
+): TrashProductListResponse => ({
+  items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    cardId: faker.number.int(),
+    shop: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    productTitle: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    price: faker.number.int(),
+    imageUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    daysRemaining: faker.number.int(),
+  })),
+  ...overrideResponse,
+});
+
+export const getGetRestoreBoardsResponseMock = (
+  overrideResponse: Partial<Extract<RestoreBoardListResponse, object>> = {},
+): RestoreBoardListResponse => ({
+  boards: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(
+    () => ({
+      boardId: faker.number.int(),
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    }),
+  ),
   ...overrideResponse,
 });
 
@@ -1626,6 +1659,125 @@ export const getGetRediscoveryReportMockHandler = (
     options,
   );
 };
+
+export const getRestoreTrashProductMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<{ productId: string }, RestoreTrashProductRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ productId: string }, RestoreTrashProductRequest>(
+    '*/api/v1/trash/products/:productId/restore',
+    async (
+      info: Parameters<HttpResponseResolver<{ productId: string }, RestoreTrashProductRequest>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getGetTrashProductsMockHandler = (
+  overrideResponse?:
+    | TrashProductListResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<TrashProductListResponse> | TrashProductListResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/v1/trash/products',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetTrashProductsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteTrashProductsMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<PathParams, PermanentlyDeleteTrashProductsRequest>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<PathParams, PermanentlyDeleteTrashProductsRequest>(
+    '*/api/v1/trash/products',
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, PermanentlyDeleteTrashProductsRequest>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getGetRestoreBoardsMockHandler = (
+  overrideResponse?:
+    | RestoreBoardListResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ productId: string }>>[0],
+      ) => Promise<RestoreBoardListResponse> | RestoreBoardListResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get<{ productId: string }>(
+    '*/api/v1/trash/products/:productId/restore-boards',
+    async (info: Parameters<HttpResponseResolver<{ productId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetRestoreBoardsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getRemoveProductFromBoardMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ boardId: string; productId: string }>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ boardId: string; productId: string }>(
+    '*/api/v1/boards/:boardId/products/:productId',
+    async (info: Parameters<HttpResponseResolver<{ boardId: string; productId: string }>>[0]) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 200 });
+    },
+    options,
+  );
+};
 export const getZiperAPIMock = () => [
   getListTagsMockHandler(),
   getCreateTagMockHandler(),
@@ -1661,4 +1813,9 @@ export const getZiperAPIMock = () => [
   getGetRediscoveryCardsMockHandler(),
   getApplyRediscoveryActionMockHandler(),
   getGetRediscoveryReportMockHandler(),
+  getRestoreTrashProductMockHandler(),
+  getGetTrashProductsMockHandler(),
+  getDeleteTrashProductsMockHandler(),
+  getGetRestoreBoardsMockHandler(),
+  getRemoveProductFromBoardMockHandler(),
 ];

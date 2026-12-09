@@ -43,6 +43,15 @@ export const variant = styleVariants({
       [DISABLED]: { backgroundColor: vars.color.secondary.disabled },
     },
   },
+  // 되돌릴 수 없는 삭제. Figma 휴지통 "영구 삭제" 버튼(status/negative).
+  danger: {
+    backgroundColor: vars.color.status.negative,
+    color: vars.color.text.white,
+    selectors: {
+      [PRESSED]: { backgroundColor: vars.palette.red600 },
+      [DISABLED]: { backgroundColor: vars.palette.red200, color: vars.color.text.white },
+    },
+  },
 });
 
 export const size = styleVariants({

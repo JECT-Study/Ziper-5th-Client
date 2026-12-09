@@ -1175,6 +1175,72 @@ export interface RediscoveryReportResponse {
   totalProcessedCount: number;
 }
 
+/**
+ * 휴지통 상품을 복구할 활성 보드 선택
+ */
+export interface RestoreTrashProductRequest {
+  /** 선택한 본인 활성 보드 ID (1개 이상) */
+  targetBoardIds: number[];
+}
+
+/**
+ * 휴지통 상품 카드 항목
+ */
+export interface TrashProductItemResponse {
+  /** 상품 카드 ID */
+  cardId: number;
+  /**
+   * 쇼핑몰명 (없으면 null)
+   * @nullable
+   */
+  shop?: string | null;
+  /** 상품명 */
+  productTitle: string;
+  /** 가격 (원) */
+  price: number;
+  /**
+   * 표시할 이미지 URL (없으면 null)
+   * @nullable
+   */
+  imageUrl?: string | null;
+  /** 자동 영구 삭제까지 남은 일수 (올림) */
+  daysRemaining: number;
+}
+
+/**
+ * 휴지통 상품 카드 목록
+ */
+export interface TrashProductListResponse {
+  /** 휴지통 상품 카드 목록 */
+  items: TrashProductItemResponse[];
+}
+
+/**
+ * 복구 대상으로 선택할 수 있는 현재 활성 보드
+ */
+export interface RestoreBoardItemResponse {
+  /** 활성 보드 ID */
+  boardId: number;
+  /** 보드 이름 */
+  name: string;
+}
+
+/**
+ * 휴지통 상품 복구 보드 목록
+ */
+export interface RestoreBoardListResponse {
+  /** 현재 소유한 활성 보드 목록 */
+  boards: RestoreBoardItemResponse[];
+}
+
+/**
+ * 휴지통 상품 여러 개를 영구 삭제하는 요청
+ */
+export interface PermanentlyDeleteTrashProductsRequest {
+  /** 영구 삭제할 본인 휴지통 상품 카드 ID (1개 이상) */
+  productIds: number[];
+}
+
 export type UploadImageBody = {
   /** 업로드할 이미지 파일 (image/jpeg, image/png, image/webp, 최대 5MB) */
   file: Blob | File;

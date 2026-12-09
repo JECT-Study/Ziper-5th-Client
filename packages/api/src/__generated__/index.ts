@@ -59,6 +59,7 @@ import type {
   OAuthLoginResponse,
   OAuthSignupRequest,
   OpenOriginalResponse,
+  PermanentlyDeleteTrashProductsRequest,
   ProductCardDetailResponse,
   ProductLinkReportRequest,
   ProductLinkStatusResponse,
@@ -69,11 +70,14 @@ import type {
   RediscoveryCardListResponse,
   RediscoveryReportRequest,
   RediscoveryReportResponse,
+  RestoreBoardListResponse,
+  RestoreTrashProductRequest,
   StatusResponse,
   TagListResponse,
   TagResponse,
   TokenReissueRequest,
   TokenResponse,
+  TrashProductListResponse,
   UpdateBoardRequest,
   UpdateBoardResponse,
   UpdateProductCardRequest,
@@ -5552,4 +5556,854 @@ export const useGetRediscoveryReport = <TError = ErrorType<unknown>, TContext = 
   TContext
 > => {
   return useMutation(getGetRediscoveryReportMutationOptions(options), queryClient);
+};
+
+export type restoreTrashProductResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type restoreTrashProductResponseSuccess = restoreTrashProductResponse204 & {
+  headers: Headers;
+};
+
+export type restoreTrashProductResponse = restoreTrashProductResponseSuccess;
+
+export const getRestoreTrashProductUrl = (productId: number) => {
+  return `/api/v1/trash/products/${encodeURIComponent(String(productId))}/restore`;
+};
+
+/**
+ * 현재 소유한 활성 보드 1개 이상을 새로 선택하여 상품을 연결하고 최초 14일 재발견 주기로 초기화합니다.
+ * @summary 휴지통 상품 지정 보드 복구
+ */
+export const restoreTrashProduct = async (
+  productId: number,
+  restoreTrashProductRequest: RestoreTrashProductRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<restoreTrashProductResponse> => {
+  return http<restoreTrashProductResponse>(getRestoreTrashProductUrl(productId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(restoreTrashProductRequest),
+  });
+};
+
+export const getRestoreTrashProductMutationKey = () => ['restoreTrashProduct'] as const;
+
+export const getRestoreTrashProductMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof restoreTrashProduct>>,
+    TError,
+    RestoreTrashProductMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof restoreTrashProduct>>,
+  TError,
+  RestoreTrashProductMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRestoreTrashProductMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof restoreTrashProduct>>,
+    RestoreTrashProductMutationVariables
+  > = (props) => {
+    const { productId, data } = props ?? {};
+
+    return restoreTrashProduct(productId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RestoreTrashProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof restoreTrashProduct>>
+>;
+export type RestoreTrashProductMutationBody = RestoreTrashProductRequest;
+export type RestoreTrashProductMutationError = ErrorType<unknown>;
+export type RestoreTrashProductMutationVariables = {
+  productId: number;
+  data: RestoreTrashProductRequest;
+};
+
+/**
+ * 현재 소유한 활성 보드 1개 이상을 새로 선택하여 상품을 연결하고 최초 14일 재발견 주기로 초기화합니다.
+ * @summary 휴지통 상품 지정 보드 복구
+ */
+export const useRestoreTrashProduct = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof restoreTrashProduct>>,
+      TError,
+      RestoreTrashProductMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof restoreTrashProduct>>,
+  TError,
+  RestoreTrashProductMutationVariables,
+  TContext
+> => {
+  return useMutation(getRestoreTrashProductMutationOptions(options), queryClient);
+};
+
+export type getTrashProductsResponse200 = {
+  data: TrashProductListResponse;
+  status: 200;
+};
+
+export type getTrashProductsResponseSuccess = getTrashProductsResponse200 & {
+  headers: Headers;
+};
+
+export type getTrashProductsResponse = getTrashProductsResponseSuccess;
+
+export const getGetTrashProductsUrl = () => {
+  return `/api/v1/trash/products`;
+};
+
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export const getTrashProducts = async (
+  options?: Parameters<typeof http>[1],
+): Promise<getTrashProductsResponse> => {
+  return http<getTrashProductsResponse>(getGetTrashProductsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetTrashProductsQueryKey = () => {
+  return [`/api/v1/trash/products`] as const;
+};
+
+export const getGetTrashProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>>;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTrashProductsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrashProducts>>> = ({ signal }) =>
+    getTrashProducts({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTrashProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetTrashProductsQueryResult = NonNullable<Awaited<ReturnType<typeof getTrashProducts>>>;
+export type GetTrashProductsQueryError = ErrorType<unknown>;
+
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProducts<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrashProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getTrashProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProducts<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTrashProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getTrashProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProducts<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProducts<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetTrashProductsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export const prefetchGetTrashProductsQuery = async <
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetTrashProductsQueryOptions(options);
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetTrashProductsSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof http>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTrashProductsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrashProducts>>> = ({ signal }) =>
+    getTrashProducts({ signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & {
+    throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never };
+  };
+};
+
+export type GetTrashProductsSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTrashProducts>>
+>;
+export type GetTrashProductsSuspenseQueryError = ErrorType<unknown>;
+
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProductsSuspense<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProductsSuspense<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProductsSuspense<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 본인의 삭제된 상품 중 30일 보관 기간이 남은 카드만 최신 삭제순으로 조회합니다. 남은 일수는 올림 계산합니다.
+ * @summary 휴지통 상품 목록 조회
+ */
+export function useGetTrashProductsSuspense<
+  TData = Awaited<ReturnType<typeof getTrashProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getTrashProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetTrashProductsSuspenseQueryOptions(options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type deleteTrashProductsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteTrashProductsResponseSuccess = deleteTrashProductsResponse204 & {
+  headers: Headers;
+};
+
+export type deleteTrashProductsResponse = deleteTrashProductsResponseSuccess;
+
+export const getDeleteTrashProductsUrl = () => {
+  return `/api/v1/trash/products`;
+};
+
+/**
+ * productIds에 카드 ID를 1개 또는 여러 개 지정합니다. 선택한 본인 휴지통 상품을 한 트랜잭션에서 삭제하며, 하나라도 삭제할 수 없으면 전체 요청을 거절합니다.
+ * @summary 휴지통 상품 즉시 영구 삭제
+ */
+export const deleteTrashProducts = async (
+  permanentlyDeleteTrashProductsRequest: PermanentlyDeleteTrashProductsRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<deleteTrashProductsResponse> => {
+  return http<deleteTrashProductsResponse>(getDeleteTrashProductsUrl(), {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(permanentlyDeleteTrashProductsRequest),
+  });
+};
+
+export const getDeleteTrashProductsMutationKey = () => ['deleteTrashProducts'] as const;
+
+export const getDeleteTrashProductsMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTrashProducts>>,
+    TError,
+    DeleteTrashProductsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTrashProducts>>,
+  TError,
+  DeleteTrashProductsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteTrashProductsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTrashProducts>>,
+    DeleteTrashProductsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return deleteTrashProducts(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteTrashProductsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTrashProducts>>
+>;
+export type DeleteTrashProductsMutationBody = PermanentlyDeleteTrashProductsRequest;
+export type DeleteTrashProductsMutationError = ErrorType<unknown>;
+export type DeleteTrashProductsMutationVariables = { data: PermanentlyDeleteTrashProductsRequest };
+
+/**
+ * productIds에 카드 ID를 1개 또는 여러 개 지정합니다. 선택한 본인 휴지통 상품을 한 트랜잭션에서 삭제하며, 하나라도 삭제할 수 없으면 전체 요청을 거절합니다.
+ * @summary 휴지통 상품 즉시 영구 삭제
+ */
+export const useDeleteTrashProducts = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteTrashProducts>>,
+      TError,
+      DeleteTrashProductsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTrashProducts>>,
+  TError,
+  DeleteTrashProductsMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteTrashProductsMutationOptions(options), queryClient);
+};
+
+export type getRestoreBoardsResponse200 = {
+  data: RestoreBoardListResponse;
+  status: 200;
+};
+
+export type getRestoreBoardsResponseSuccess = getRestoreBoardsResponse200 & {
+  headers: Headers;
+};
+
+export type getRestoreBoardsResponse = getRestoreBoardsResponseSuccess;
+
+export const getGetRestoreBoardsUrl = (productId: number) => {
+  return `/api/v1/trash/products/${encodeURIComponent(String(productId))}/restore-boards`;
+};
+
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export const getRestoreBoards = async (
+  productId: number,
+  options?: Parameters<typeof http>[1],
+): Promise<getRestoreBoardsResponse> => {
+  return http<getRestoreBoardsResponse>(getGetRestoreBoardsUrl(productId), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetRestoreBoardsQueryKey = (productId: number) => {
+  return [`/api/v1/trash/products/${productId}/restore-boards`] as const;
+};
+
+export const getGetRestoreBoardsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRestoreBoardsQueryKey(productId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRestoreBoards>>> = ({ signal }) =>
+    getRestoreBoards(productId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: productId !== null && productId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetRestoreBoardsQueryResult = NonNullable<Awaited<ReturnType<typeof getRestoreBoards>>>;
+export type GetRestoreBoardsQueryError = ErrorType<unknown>;
+
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoards<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRestoreBoards>>,
+          TError,
+          Awaited<ReturnType<typeof getRestoreBoards>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoards<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRestoreBoards>>,
+          TError,
+          Awaited<ReturnType<typeof getRestoreBoards>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoards<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoards<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetRestoreBoardsQueryOptions(productId, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export const prefetchGetRestoreBoardsQuery = async <
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  productId: number,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>>;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetRestoreBoardsQueryOptions(productId, options);
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetRestoreBoardsSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRestoreBoardsQueryKey(productId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRestoreBoards>>> = ({ signal }) =>
+    getRestoreBoards(productId, { signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & {
+    throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never };
+  };
+};
+
+export type GetRestoreBoardsSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getRestoreBoards>>
+>;
+export type GetRestoreBoardsSuspenseQueryError = ErrorType<unknown>;
+
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoardsSuspense<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoardsSuspense<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoardsSuspense<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 삭제 후 30일이 지나지 않은 본인 상품에 대해 현재 소유한 활성 보드를 반환합니다.
+ * @summary 휴지통 상품 복구 보드 목록
+ */
+export function useGetRestoreBoardsSuspense<
+  TData = Awaited<ReturnType<typeof getRestoreBoards>>,
+  TError = ErrorType<unknown>,
+>(
+  productId: number,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getRestoreBoards>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetRestoreBoardsSuspenseQueryOptions(productId, options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type removeProductFromBoardResponse200 = {
+  data: void;
+  status: 200;
+};
+
+export type removeProductFromBoardResponseSuccess = removeProductFromBoardResponse200 & {
+  headers: Headers;
+};
+
+export type removeProductFromBoardResponse = removeProductFromBoardResponseSuccess;
+
+export const getRemoveProductFromBoardUrl = (boardId: number, productId: number) => {
+  return `/api/v1/boards/${encodeURIComponent(String(boardId))}/products/${encodeURIComponent(String(productId))}`;
+};
+
+/**
+ * 지정한 활성 보드의 상품 연결만 해제합니다. 다른 활성 보드에 연결되지 않은 고아 상품만 30일 휴지통으로 이동합니다.
+ * @summary 특정 보드에서 상품 제거
+ */
+export const removeProductFromBoard = async (
+  boardId: number,
+  productId: number,
+  options?: Parameters<typeof http>[1],
+): Promise<removeProductFromBoardResponse> => {
+  return http<removeProductFromBoardResponse>(getRemoveProductFromBoardUrl(boardId, productId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export const getRemoveProductFromBoardMutationKey = () => ['removeProductFromBoard'] as const;
+
+export const getRemoveProductFromBoardMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeProductFromBoard>>,
+    TError,
+    RemoveProductFromBoardMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeProductFromBoard>>,
+  TError,
+  RemoveProductFromBoardMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRemoveProductFromBoardMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeProductFromBoard>>,
+    RemoveProductFromBoardMutationVariables
+  > = (props) => {
+    const { boardId, productId } = props ?? {};
+
+    return removeProductFromBoard(boardId, productId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveProductFromBoardMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeProductFromBoard>>
+>;
+
+export type RemoveProductFromBoardMutationError = ErrorType<unknown>;
+export type RemoveProductFromBoardMutationVariables = { boardId: number; productId: number };
+
+/**
+ * 지정한 활성 보드의 상품 연결만 해제합니다. 다른 활성 보드에 연결되지 않은 고아 상품만 30일 휴지통으로 이동합니다.
+ * @summary 특정 보드에서 상품 제거
+ */
+export const useRemoveProductFromBoard = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof removeProductFromBoard>>,
+      TError,
+      RemoveProductFromBoardMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof removeProductFromBoard>>,
+  TError,
+  RemoveProductFromBoardMutationVariables,
+  TContext
+> => {
+  return useMutation(getRemoveProductFromBoardMutationOptions(options), queryClient);
 };
