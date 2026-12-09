@@ -9,6 +9,10 @@ const operationIds = {
   checkAvailability: 'checkNicknameAvailability',
   getQueue: 'getRediscoveryCards',
   summarize: 'getRediscoveryReport',
+  // 휴지통: 다른 상품 API 와 헷갈리지 않게 trash 를 붙인다.
+  getProducts: 'getTrashProducts',
+  permanentlyDeleteProducts: 'deleteTrashProducts',
+  restoreProduct: 'restoreTrashProduct',
 };
 
 // 스펙은 모두 200 으로 적는다.

@@ -15,5 +15,6 @@ export const content = style({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'flex-start',
+  gap: vars.space[12],
   padding: vars.space[16],
 });
