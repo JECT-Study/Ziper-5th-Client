@@ -7,12 +7,31 @@ import {
   useRouter,
   type Href,
 } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Button, Linking, Platform, Text, View } from 'react-native';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Button,
+  Linking,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { palette } from '@ziper/design-tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BridgeDelegate, BridgeWebView } from '@webview-bridge/react-native';
 import type { NativeBridge } from '@ziper/bridge/native';
-import { failure, incomingShareEvent } from '@ziper/bridge/contract';
+import { appNavigateEvent, failure, incomingShareEvent } from '@ziper/bridge/contract';
 import { ActiveScope } from '../bridge/active-scope';
 import { backTarget, interceptNativeBack } from '../bridge/back';
 import { createHandlers } from '../bridge/handlers';
@@ -22,9 +41,11 @@ import { allowedDocument, externalPage, serviceURL } from '../bridge/security';
 import { useMobileServices } from '../bridge/services';
 import { SheetSessions, type SheetSnapshot } from '../bridge/sheets';
 import { WebView } from '../bridge/webview';
+import { secureWebViewProps } from '../bridge/webview-props';
 import { NativeActionSheet } from './native-action-sheet';
 import { useSplashDone } from './splash';
 import { WebLoadError } from './web-load-error';
+import { PooledWebView, useWebViewPool } from './webview-pool';
 import { useProductExtraction } from '../product-extraction/use-product-extraction';
 
 type WebScope = ReturnType<typeof createHandlers> & {
@@ -60,6 +81,8 @@ export function WebScreen({
   const replaceDocument = useRef<() => void>(() => {});
   const currentDocument = useRef<string | null>(null);
   const [depth, setDepth] = useState(0);
+  // 웹이 이 화면의 첫 페이지를 다 그렸다(appReadyV1). 그 전에는 로딩 표시를 띄운다.
+  const [arrived, setArrived] = useState(false);
   const [shareClosing, setShareClosing] = useState(false);
   const [sheet, setSheet] = useState<
     (SheetSnapshot & { owner: SheetSessions; key: string }) | null
@@ -70,6 +93,11 @@ export function WebScreen({
   const openedShare = useRef(share ? shareInbox.read() : null);
   const blocked = uri !== null && blockedURI === uri;
   const splashDone = useSplashDone();
+  const pool = useWebViewPool();
+  const owner = useId();
+  // 미리 켜 둔 웹뷰를 받으면 사이트를 새로 켜지 않는다. 처음 그릴 때 한 번만 정한다.
+  // 공유 화면은 처음 받은 공유를 붙잡는 흐름이 있어 늘 새 웹뷰로 연다.
+  const [pooled] = useState(() => !share && uri !== null && pool.claim(owner));
   useEffect(() => {
     if (!uri || blocked) splashDone();
   }, [uri, blocked, splashDone]);
@@ -193,7 +221,11 @@ export function WebScreen({
             depthRef.current = value;
             setDepth(value);
           },
-          ready: splashDone,
+          ready: () => {
+            setArrived(true);
+            splashDone();
+            pool.warm();
+          },
         });
         return { ...handlers, uri, sheets, back: scopeBack };
       });
@@ -206,7 +238,25 @@ export function WebScreen({
         scopes.deactivate();
       }
     };
-  }, [uri, blocked, scopes, shareInbox, share, webHeader, extraction, splashDone]);
+  }, [uri, blocked, scopes, shareInbox, share, webHeader, extraction, splashDone, pool]);
+
+  useEffect(() => {
+    // 받은 웹뷰는 대기 페이지에 있다. 경로만 바꾸라고 알린다(기록은 쌓지 않는다).
+    if (!pooled || !uri) return;
+    const { pathname, search, hash } = new URL(uri);
+    const detail = JSON.stringify(pathname + search + hash);
+    web.current?.injectJavaScript(
+      `window.dispatchEvent(new CustomEvent(${JSON.stringify(appNavigateEvent)}, { detail: ${detail} })); true;`,
+    );
+  }, [pooled, uri]);
+  useEffect(
+    () =>
+      // 다음 대기 웹뷰는 화면 전환이 끝난 뒤 켠다. 애니메이션과 자원을 나눠 쓰지 않게 한다.
+      (
+        navigation as { addListener(event: 'transitionEnd', cb: () => void): () => void }
+      ).addListener('transitionEnd', () => pool.warm()),
+    [navigation, pool],
+  );
 
   const delegate = useMemo<BridgeDelegate<NativeBridge>>(() => {
     // Retained delegates resolve the active scope per call, never capture disposed handlers.
@@ -275,18 +325,24 @@ export function WebScreen({
           <Text accessibilityRole="alert">허용되지 않은 페이지라서 열지 않았어요.</Text>
         </View>
       ) : (
-        <WebView
-          key={uri}
-          ref={web}
-          source={{ uri }}
+        <WebFrame
+          pooled={pooled}
+          owner={owner}
+          uri={uri}
+          webRef={web}
           delegate={delegate}
           style={{ flex: 1 }}
-          originWhitelist={['*']}
           onShouldStartLoadWithRequest={(request) => allowedDocument(config, request.url)}
           // 스플래시는 웹이 첫 화면을 다 그리고 appReadyV1 로 알릴 때 걷는다(HTML 만 받은 때가 아니다).
           // 불러오기에 실패하면 웹이 알릴 수 없으니, 오류 화면이 보이도록 바로 걷는다.
-          onError={splashDone}
-          onHttpError={splashDone}
+          onError={() => {
+            setArrived(true);
+            splashDone();
+          }}
+          onHttpError={() => {
+            setArrived(true);
+            splashDone();
+          }}
           renderError={() => <WebLoadError onRetry={() => web.current?.reload()} />}
           onOpenWindow={(event) => {
             // 새 창은 막는다. 랜딩 약관 페이지만 기기 브라우저로 연다.
@@ -306,20 +362,12 @@ export function WebScreen({
           onLoadStart={(event) => {
             if (!allowedDocument(config, event.nativeEvent.url)) blockDocument();
           }}
-          javaScriptCanOpenWindowsAutomatically={false}
-          setSupportMultipleWindows
           // WebView 안에서만 넘어간 화면(웹 history 가 쌓인 화면)은 네이티브 스와이프가 꺼져 있다(intercept).
           // 그때는 WebView 의 스와이프로 웹 history 를 되돌린다. 시트가 떠 있을 때와 첫 화면에서는 끈다.
           allowsBackForwardNavigationGestures={depth > 0 && sheet === null}
-          mixedContentMode="never"
-          allowFileAccess={false}
-          allowFileAccessFromFileURLs={false}
-          allowUniversalAccessFromFileURLs={false}
-          injectedJavaScriptBeforeContentLoadedForMainFrameOnly
-          injectedJavaScriptForMainFrameOnly
-          webviewDebuggingEnabled={false}
         />
       )}
+      {uri && !blocked && !arrived && <LoadingCover />}
       {extractionView}
       {sheet && (
         <NativeActionSheet
@@ -332,3 +380,57 @@ export function WebScreen({
     </View>
   );
 }
+
+type FrameProps = Omit<ComponentProps<typeof WebView>, 'source' | 'ref'>;
+
+/** 미리 켜 둔 웹뷰(pooled)를 붙이거나, 이 화면 주소로 새 웹뷰를 켠다. */
+function WebFrame({
+  pooled,
+  owner,
+  uri,
+  webRef,
+  ...props
+}: FrameProps & {
+  pooled: boolean;
+  owner: string;
+  uri: string;
+  webRef: RefObject<BridgeWebView | null>;
+}) {
+  if (pooled) return <PooledWebView owner={owner} webRef={webRef} {...props} />;
+  return <WebView key={uri} ref={webRef} source={{ uri }} {...secureWebViewProps} {...props} />;
+}
+
+// 빠르게 뜨는 화면에서 깜빡이지 않게 잠깐 기다렸다가 보인다.
+const LOADING_DELAY_MS = 300;
+// 웹이 끝내 알리지 않아도(구버전 웹 등) 스피너에 갇히지 않게 한다.
+const LOADING_TIMEOUT_MS = 10_000;
+
+/**
+ * 웹이 첫 페이지를 그리기 전까지 가운데에 스피너를 띄운다. 터치는 막지 않는다.
+ * 배경을 비워 둔다. 웹이 로그인 확인 중에 그리는 화면 틀(헤더·탭 바)이 그대로 보여야 해서다.
+ */
+function LoadingCover() {
+  const [phase, setPhase] = useState<'waiting' | 'shown' | 'gave-up'>('waiting');
+  useEffect(() => {
+    const show = setTimeout(() => setPhase('shown'), LOADING_DELAY_MS);
+    const giveUp = setTimeout(() => setPhase('gave-up'), LOADING_TIMEOUT_MS);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(giveUp);
+    };
+  }, []);
+  if (phase !== 'shown') return null;
+  return (
+    <View style={styles.loading} pointerEvents="none">
+      <ActivityIndicator color={palette.gray900} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
