@@ -1,7 +1,7 @@
 import { style } from '@vanilla-extract/css';
 import { typography, vars } from '../styles/theme.css';
 
-// 화면 높이를 고정하고 안쪽만 스크롤하면, 웹에서 480px 기둥 바깥(양옆 여백)에서 굴린 휠이 먹지 않는다.
+// 화면 높이를 고정하고 안쪽만 스크롤하면, 넓은 PC 에서 가운데 기둥 바깥(양옆 여백)에서 굴린 휠이 먹지 않는다.
 // 그래서 문서 스크롤은 그대로 두고 네비만 화면 아래에 붙인다.
 // body 의 아래 safe-area 여백(global.css.ts)까지 내려가 덮어서, 홈 인디케이터 뒤에 내용이 비치지 않게 한다.
 const safeBottom = 'env(safe-area-inset-bottom, 0px)';

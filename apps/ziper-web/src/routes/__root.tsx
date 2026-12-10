@@ -14,6 +14,7 @@ import { Splash, Toaster } from '../components';
 import { webAuth } from '../features/auth';
 import { ShareEntry } from '../features/product-save/incoming-share';
 import '../styles/global.css';
+import { pageWidthVar } from '../styles/viewport';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -50,12 +51,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 // BridgeProvider 는 config 가 바뀌면 브릿지를 다시 만들므로 모듈에 한 번만 둔다.
 const bridgeConfig: BridgeProviderConfig = { auth: webAuth };
 
-// 앱(WebView) 안에서는 앱이 스피너가 있는 스플래시를 띄우고 기다리므로 웹 스플래시는 그리지 않는다.
-// JS 를 받기 전에 숨겨야 깜빡이지 않아서, HTML 머리에서 바로 판단한다. 앱 판단 기준은 브릿지 runtime 과 같다.
-const hideSplashInApp = `if (typeof window.ReactNativeWebView?.postMessage === 'function') {
+// 앱(WebView) 안에서만 바꾸는 화면 설정. JS 를 받기 전에 바꿔야 깜빡이지 않아서, HTML 머리에서 바로 판단한다.
+// 앱 판단 기준은 브릿지 runtime 과 같다.
+// - 앱이 스피너가 있는 스플래시를 띄우고 기다리므로 웹 스플래시는 그리지 않는다.
+// - 화면 폭 상한(pageMaxWidth)을 풀어 기기 폭을 다 쓴다.
+const appFrameScript = `if (typeof window.ReactNativeWebView?.postMessage === 'function') {
   const style = document.createElement('style');
   style.textContent = '[data-splash] { display: none !important; }';
   document.head.appendChild(style);
+  document.documentElement.style.setProperty('${pageWidthVar}', 'none');
 }`;
 
 const noop = () => () => {};
@@ -111,7 +115,7 @@ function RootComponent() {
   return (
     <html lang="ko">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: hideSplashInApp }} />
+        <script dangerouslySetInnerHTML={{ __html: appFrameScript }} />
         <meta
           httpEquiv="Content-Security-Policy"
           content="frame-src 'none'; object-src 'none'; base-uri 'none'"

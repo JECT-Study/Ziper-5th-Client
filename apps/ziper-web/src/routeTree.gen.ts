@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as AppTrashRouteImport } from './routes/_app/trash'
+import { Route as AppStandbyRouteImport } from './routes/app/standby'
 import { Route as LoginIndexRouteImport } from './routes/login/index'
 import { Route as LoginEmailRouteImport } from './routes/login/email'
 import { Route as SignupIndexRouteImport } from './routes/signup/index'
@@ -44,6 +45,11 @@ const AppTrashRoute = AppTrashRouteImport.update({
   id: '/trash',
   path: '/trash',
   getParentRoute: () => AppRouteRoute,
+} as any)
+const AppStandbyRoute = AppStandbyRouteImport.update({
+  id: '/app/standby',
+  path: '/app/standby',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LoginIndexRoute = LoginIndexRouteImport.update({
   id: '/login/',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/': typeof ApptabsIndexRoute
   '/design-system': typeof DesignSystemRoute
   '/trash': typeof AppTrashRoute
+  '/app/standby': typeof AppStandbyRoute
   '/login/email': typeof LoginEmailRoute
   '/signup/complete': typeof SignupCompleteRoute
   '/signup/terms': typeof SignupTermsRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/design-system': typeof DesignSystemRoute
   '/trash': typeof AppTrashRoute
+  '/app/standby': typeof AppStandbyRoute
   '/login/email': typeof LoginEmailRoute
   '/signup/complete': typeof SignupCompleteRoute
   '/signup/terms': typeof SignupTermsRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/design-system': typeof DesignSystemRoute
   '/_app/trash': typeof AppTrashRoute
+  '/app/standby': typeof AppStandbyRoute
   '/login/email': typeof LoginEmailRoute
   '/signup/complete': typeof SignupCompleteRoute
   '/signup/terms': typeof SignupTermsRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/'
     | '/design-system'
     | '/trash'
+    | '/app/standby'
     | '/login/email'
     | '/signup/complete'
     | '/signup/terms'
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
   to:
     | '/design-system'
     | '/trash'
+    | '/app/standby'
     | '/login/email'
     | '/signup/complete'
     | '/signup/terms'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/design-system'
     | '/_app/trash'
+    | '/app/standby'
     | '/login/email'
     | '/signup/complete'
     | '/signup/terms'
@@ -277,6 +289,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   DesignSystemRoute: typeof DesignSystemRoute
+  AppStandbyRoute: typeof AppStandbyRoute
   LoginEmailRoute: typeof LoginEmailRoute
   SignupCompleteRoute: typeof SignupCompleteRoute
   SignupTermsRoute: typeof SignupTermsRoute
@@ -307,6 +320,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/trash'
       preLoaderRoute: typeof AppTrashRouteImport
       parentRoute: typeof AppRouteRoute
+    }
+    '/app/standby': {
+      id: '/app/standby'
+      path: '/app/standby'
+      fullPath: '/app/standby'
+      preLoaderRoute: typeof AppStandbyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/login/': {
       id: '/login/'
@@ -476,6 +496,7 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   DesignSystemRoute: DesignSystemRoute,
+  AppStandbyRoute: AppStandbyRoute,
   LoginEmailRoute: LoginEmailRoute,
   SignupCompleteRoute: SignupCompleteRoute,
   SignupTermsRoute: SignupTermsRoute,

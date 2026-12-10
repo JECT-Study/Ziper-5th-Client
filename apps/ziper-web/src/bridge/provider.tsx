@@ -11,7 +11,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  appNavigateEvent,
   BridgeError,
+  isInternalPath,
   type Runtime,
   type RuntimeStatus,
   type WebAuthService,
@@ -127,7 +129,21 @@ export function BridgeProvider({
       const unbindRuntime = next.subscribe(() => {
         if (next.status === 'native') sync();
       });
+      // 앱이 미리 켜 둔 이 페이지를 새 화면에 붙였다. 기록을 쌓지 않고 목적지로 바꿔서,
+      // 웹 뒤로 가기 깊이가 0 으로 남고 뒤로 가기는 네이티브 스택이 맡는다.
+      // 도착(로그인 화면 등으로 돌려보내진 경우 포함)하면 다시 ready 를 보내 앱이 로딩 표시를 걷게 한다.
+      const appNavigate = (event: Event) => {
+        const path = (event as CustomEvent<unknown>).detail;
+        if (!isInternalPath(path)) return;
+        const unsubscribe = router.subscribe('onResolved', () => {
+          unsubscribe();
+          void instance.ready().catch(onError);
+        });
+        router.history.replace(path);
+      };
+      window.addEventListener(appNavigateEvent, appNavigate);
       stop = () => {
+        window.removeEventListener(appNavigateEvent, appNavigate);
         unbindHistory();
         unbindRuntime();
         if (current.current === instance) current.current = null;

@@ -1,5 +1,6 @@
 import { globalStyle } from '@vanilla-extract/css';
 import { vars } from './theme.css';
+import { pageWidthVar } from './viewport';
 
 globalStyle('*, *::before, *::after', {
   boxSizing: 'border-box',
@@ -39,4 +40,10 @@ globalStyle('body', {
   // 앱 WebView 가 노치·홈 인디케이터 영역까지 그리므로 안전 영역만큼 띄운다.
   paddingTop: 'env(safe-area-inset-top)',
   paddingBottom: 'env(safe-area-inset-bottom)',
+});
+
+// 화면 폭 상한(pageMaxWidth). 컴퓨터는 480, 터치가 주 입력인 폰·태블릿은 1024 까지 넓힌다.
+globalStyle(':root', {
+  vars: { [pageWidthVar]: '480px' },
+  '@media': { '(pointer: coarse)': { vars: { [pageWidthVar]: '1024px' } } },
 });

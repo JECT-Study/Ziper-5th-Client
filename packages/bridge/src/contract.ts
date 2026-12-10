@@ -149,6 +149,12 @@ const done = z.object({ done: z.literal(true) });
 
 export const incomingShareEvent = 'ziper:incoming-share';
 
+/** 앱이 미리 켜 둔 웹뷰(standbyPath)를 새 화면에 붙인 뒤, 목적지 경로를 detail 로 보낸다. */
+export const appNavigateEvent = 'ziper:app-navigate';
+
+/** 앱이 미리 켜 두는 빈 페이지. 사이트만 켜 놓고 아무것도 그리지 않는다. */
+export const standbyPath = '/app/standby';
+
 const incomingShare = z.object({
   id: idSchema,
   url: z.string().refine(isShareURL).nullable(),

@@ -1,12 +1,12 @@
 import { keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
-import { viewportHeight } from '../../styles/viewport';
+import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 export const page = style({
   height: viewportHeight,
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',

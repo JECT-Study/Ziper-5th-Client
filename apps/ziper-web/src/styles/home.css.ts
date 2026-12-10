@@ -1,10 +1,10 @@
 import { style } from '@vanilla-extract/css';
 import { vars } from './theme.css';
-import { viewportHeight } from './viewport';
+import { viewportHeight, pageMaxWidth } from './viewport';
 
 export const page = style({
   minHeight: viewportHeight,
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',

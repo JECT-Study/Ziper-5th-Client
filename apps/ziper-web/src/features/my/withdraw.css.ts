@@ -1,12 +1,12 @@
 import { globalStyle, style } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
-import { viewportHeight } from '../../styles/viewport';
+import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
 // Figma "회원 탈퇴 · 필수 선택 및 동의 상태" (1025:15316 · 1025:15615 · 1025:15759)
 
 export const page = style({
   minHeight: viewportHeight,
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',

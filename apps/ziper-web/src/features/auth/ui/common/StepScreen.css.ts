@@ -1,8 +1,9 @@
 import { style } from '@vanilla-extract/css';
 import { typography, vars } from '../../../../styles/theme.css';
+import { pageMaxWidth } from '../../../../styles/viewport';
 
 export const screen = style({
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   minHeight: 'calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom))',
   margin: '0 auto',
   display: 'flex',
