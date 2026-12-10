@@ -1,12 +1,12 @@
 import { globalStyle, keyframes, style } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
-import { viewportHeight } from '../../styles/viewport';
+import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
 // Figma "F. 휴지통 & 지정 복구" (1162:8906)
 
 export const page = style({
   minHeight: viewportHeight,
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',

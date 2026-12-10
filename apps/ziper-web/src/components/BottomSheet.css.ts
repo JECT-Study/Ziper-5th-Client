@@ -1,11 +1,12 @@
 import { style } from '@vanilla-extract/css';
 import { typography, vars } from '../styles/theme.css';
+import { pageMaxWidth } from '../styles/viewport';
 
 export const sheet = style({
   inset: 'auto 0 0',
   margin: '0 auto',
   width: '100%',
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   minHeight: 'min(244px, 100dvh)',
   maxHeight: 'min(650px, 100dvh)',
   borderTopLeftRadius: vars.radius.sheet,

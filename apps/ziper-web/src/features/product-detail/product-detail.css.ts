@@ -1,13 +1,13 @@
 import { globalStyle, style, styleVariants } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
-import { viewportHeight } from '../../styles/viewport';
+import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 import * as textField from '../../components/TextField.css';
 import * as chipFilter from '../../components/ChipFilter.css';
 
 export const page = style({
   display: 'flex',
   flexDirection: 'column',
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   minHeight: viewportHeight,
   margin: '0 auto',
   background: vars.color.background,

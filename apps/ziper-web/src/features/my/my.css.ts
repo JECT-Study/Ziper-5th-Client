@@ -1,12 +1,12 @@
 import { style } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
-import { viewportHeight } from '../../styles/viewport';
+import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
 // Figma "마이페이지" (707:6760)
 
 export const page = style({
   minHeight: viewportHeight,
-  maxWidth: 480,
+  maxWidth: pageMaxWidth,
   margin: '0 auto',
   display: 'flex',
   flexDirection: 'column',
