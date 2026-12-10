@@ -158,8 +158,9 @@ export function WebViewPool({ children }: { children: ReactNode }) {
     );
   const delegates = useRef(new Map<number, ReturnType<typeof standbyDelegate>>());
 
-  // 대기 페이지가 오류(404·5xx·네트워크)로 끝나면 그 웹뷰는 버린다. 오류 페이지도 웹이 다 그리면 ready 를
-  // 보낼 수 있어서, 버리지 않으면 화면이 오류 페이지를 받아 멈춘다. 화면이 이미 잡은 웹뷰는 화면이 처리한다.
+  // 대기 페이지가 오류(404·5xx·네트워크)로 끝나거나 웹 프로세스가 꺼지면 그 웹뷰는 버린다. 오류 페이지도 웹이
+  // 다 그리면 ready 를 보낼 수 있어서, 버리지 않으면 화면이 오류 페이지를 받아 멈춘다.
+  // 메모리가 모자라 계속 꺼지면 실패 횟수가 차서 더 띄우지 않는다. 화면이 이미 잡은 웹뷰는 화면이 처리한다.
   const discardStandby = (id: number) => {
     const instance = instances.current.find((item) => item.id === id);
     if (!instance || instance.owner !== null) return;
@@ -208,6 +209,8 @@ export function WebViewPool({ children }: { children: ReactNode }) {
                     onShouldStartLoadWithRequest={(request) => allowedDocument(config, request.url)}
                     onHttpError={() => discardStandby(instance.id)}
                     onError={() => discardStandby(instance.id)}
+                    onContentProcessDidTerminate={() => discardStandby(instance.id)}
+                    onRenderProcessGone={() => discardStandby(instance.id)}
                     {...secureWebViewProps}
                     {...lease?.props}
                   />

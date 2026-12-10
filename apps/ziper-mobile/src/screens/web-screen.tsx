@@ -97,7 +97,20 @@ export function WebScreen({
   const owner = useId();
   // 미리 켜 둔 웹뷰를 받으면 사이트를 새로 켜지 않는다. 처음 그릴 때 한 번만 정한다.
   // 공유 화면은 처음 받은 공유를 붙잡는 흐름이 있어 늘 새 웹뷰로 연다.
-  const [pooled] = useState(() => !share && uri !== null && pool.claim(owner));
+  const [pooled, setPooled] = useState(() => !share && uri !== null && pool.claim(owner));
+  // 메모리가 모자라 OS 가 웹 프로세스를 끄면 웹뷰가 흰 화면으로 남는다. Android 는 꺼진 웹뷰를 다시 쓸 수 없어서
+  // 두 플랫폼 모두 이 화면 주소로 새 웹뷰를 띄운다. 웹 안에서 쌓은 기록은 잃는다.
+  const [generation, setGeneration] = useState(0);
+  const restart = () => {
+    setPooled(false);
+    setGeneration((value) => value + 1);
+    setArrived(false);
+    setSheet(null);
+    depthRef.current = 0;
+    setDepth(0);
+    // 새 문서가 보내는 신분으로 브릿지 스코프를 다시 잡는다(onMessage).
+    currentDocument.current = null;
+  };
   useEffect(() => {
     if (!uri || blocked) splashDone();
   }, [uri, blocked, splashDone]);
@@ -329,6 +342,7 @@ export function WebScreen({
           pooled={pooled}
           owner={owner}
           uri={uri}
+          generation={generation}
           webRef={web}
           delegate={delegate}
           style={{ flex: 1 }}
@@ -344,6 +358,8 @@ export function WebScreen({
             splashDone();
           }}
           renderError={() => <WebLoadError onRetry={() => web.current?.reload()} />}
+          onContentProcessDidTerminate={restart}
+          onRenderProcessGone={restart}
           onOpenWindow={(event) => {
             // 새 창은 막는다. 랜딩 약관 페이지만 기기 브라우저로 연다.
             const page = externalPage(event.nativeEvent.targetUrl);
@@ -388,16 +404,26 @@ function WebFrame({
   pooled,
   owner,
   uri,
+  generation,
   webRef,
   ...props
 }: FrameProps & {
   pooled: boolean;
   owner: string;
   uri: string;
+  generation: number;
   webRef: RefObject<BridgeWebView | null>;
 }) {
   if (pooled) return <PooledWebView owner={owner} webRef={webRef} {...props} />;
-  return <WebView key={uri} ref={webRef} source={{ uri }} {...secureWebViewProps} {...props} />;
+  return (
+    <WebView
+      key={`${generation}:${uri}`}
+      ref={webRef}
+      source={{ uri }}
+      {...secureWebViewProps}
+      {...props}
+    />
+  );
 }
 
 // 빠르게 뜨는 화면에서 깜빡이지 않게 잠깐 기다렸다가 보인다.
