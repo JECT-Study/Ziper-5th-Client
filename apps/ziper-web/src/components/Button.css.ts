@@ -26,7 +26,8 @@ export const content = style({
   gridArea: '1 / 1',
 });
 
-export const loadingIcon = style({ display: 'inline-flex' });
+// 스피너는 아이콘과 달리 안쪽 여백이 없어 글자에 붙어 보이므로 조금 띄운다.
+export const loadingIcon = style({ display: 'inline-flex', marginRight: vars.space[2] });
 
 export const variant = styleVariants({
   primary: {

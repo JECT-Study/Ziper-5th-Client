@@ -8,7 +8,7 @@ import type { ProductCardDetailResponse } from '@ziper/api/schemas';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { BridgeError } from '@ziper/bridge/contract';
-import { Button, Footer, HeaderSub, Icon, Modal, showToast } from '../../components';
+import { Button, Footer, HeaderSub, Icon, LoadingScreen, Modal, showToast } from '../../components';
 import { ProductManageSheet, type ProductAction } from './product-manage-sheet';
 import { ProductImage } from './product-image';
 import { ProductEditForm, type EditRecovery } from './product-edit-form';
@@ -378,9 +378,11 @@ export function ProductDetailScreen({
             )}
           </>
         ) : !product ? (
-          <p role="status">
-            {uncertain ? '상품의 현재 상태를 확인하는 중이에요.' : '상품 정보를 불러오는 중이에요.'}
-          </p>
+          <LoadingScreen
+            message={
+              uncertain ? '상품의 현재 상태를 확인하는 중이에요' : '상품 정보를 불러오는 중이에요'
+            }
+          />
         ) : (
           <>
             <ProductImage

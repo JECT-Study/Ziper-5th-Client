@@ -7,6 +7,7 @@ export { Divider } from './Divider';
 export { ButtonGroup, Footer } from './Footer';
 export { HeaderIconButton, HeaderMain, HeaderSub } from './Header';
 export { Icon, Spinner, type IconName } from './Icon';
+export { LoadingScreen } from './LoadingScreen';
 export { Modal } from './Modal';
 export { Radio } from './Radio';
 export { SegmentedControl } from './SegmentedControl';

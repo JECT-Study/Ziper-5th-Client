@@ -173,13 +173,15 @@ export const purchasedTag = style([
 ]);
 
 // 빈 보드
-// Figma 빈 보드: 정렬 칩 아래 79px 에서 시작한다(가운데 정렬이 아니다).
+// 정렬 칩과 하단 탭 사이의 한가운데에 둔다. (Figma 는 칩 아래 79px 고정이라 긴 화면에서 위로 쏠려 보인다.)
 export const empty = style({
+  flex: 1,
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
+  justifyContent: 'center',
   gap: vars.space[24],
-  padding: `79px 19px ${vars.space[24]}`,
+  padding: `${vars.space[24]} 19px`,
   textAlign: 'center',
 });
 
