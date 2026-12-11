@@ -1,9 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import {
   getGetProductCardDetailQueryKey,
   getGetProductCardDetailQueryOptions,
-  useDeleteProductCard,
   type getProductCardDetailResponse,
 } from '@ziper/api';
 import { errorMessage } from '@ziper/api/http';
@@ -13,11 +12,10 @@ import type {
 } from '@ziper/api/schemas';
 import { AnimatePresence } from 'motion/react';
 import { useCallback, useRef, useState } from 'react';
-import { Button, LoadingScreen, Modal, showToast } from '../../components';
+import { LoadingScreen, showToast } from '../../components';
 import { useBackLayer } from '../../shared/use-back-layer';
-import { waitForHistory } from '../../shared/wait-for-route-exit';
 import { ProductEditForm, type EditRecovery } from '../product-detail/product-edit-form';
-import { purchasesEnabled } from '../product-detail/purchases';
+import { ProductDeleteDialog, useProductDeletion } from '../product-detail/product-delete-dialog';
 import { ProductManageSheet, type ProductAction } from '../product-detail/product-manage-sheet';
 
 type Target = {
@@ -33,13 +31,10 @@ type Target = {
  */
 export function useProductManage() {
   const navigate = useNavigate();
-  const { history } = useRouter();
   const [target, setTarget] = useState<Target | null>(null);
   const queryClient = useQueryClient();
-  const moveToTrash = useDeleteProductCard({
-    mutation: { onSuccess: () => queryClient.invalidateQueries() },
-  });
-  const deleting = moveToTrash.isPending;
+  const deletion = useProductDeletion();
+  const { deleting } = deletion;
   const close = () => setTarget(null);
 
   // 폼이 저장·확인 중이면 닫지 않는다.
@@ -89,7 +84,7 @@ export function useProductManage() {
   }
 
   // 시트 → 삭제 확인을 history 한 칸으로 묶어, Android 뒤로 가기가 열린 것부터 닫게 한다.
-  useBackLayer(target !== null, () => {
+  const discardLayer = useBackLayer(target !== null, () => {
     if (target?.step === 'edit') closeEdit();
     else if (!deleting) close();
   });
@@ -101,37 +96,23 @@ export function useProductManage() {
     if (action === 'edit') return void openEdit(product);
     // 시트가 쌓아 둔 history 칸을 먼저 걷은 뒤 넘어간다. 그대로 넘어가면 그 칸이 남아서,
     // 상품에서 돌아온 뒤 보드에서 뒤로 가기를 두 번 눌러야 나가진다.
-    const layer = history.location.state.__TSR_index;
-    void waitForHistory(history, close, (location) => location.state.__TSR_index < layer).then(() =>
+    void (async () => {
+      if (!(await discardLayer())) throw new Error('Could not leave product menu');
+      close();
       // 같은 WebView 안에서 열어, 뒤로 오면 바뀐 내용이 보드에 다시 반영된다.
-      navigate({
+      await navigate({
         to: '/products/$cardId',
         params: { cardId: String(product.cardId) },
-      }).catch(() => showToast('상품 상세를 열지 못했어요.')),
-    );
-  }
-
-  function remove() {
-    if (!target || deleting) return;
-    moveToTrash.mutate(
-      { cardId: target.product.cardId },
-      {
-        onSuccess: () => {
-          close();
-          showToast('휴지통으로 옮겼어요');
-        },
-        onError: (error) =>
-          showToast(errorMessage(error, '상품을 삭제하지 못했어요. 다시 시도해 주세요.')),
-      },
-    );
+        state: { confirmPurchase: true },
+      });
+    })().catch(() => showToast('구매 완료 화면을 열지 못했어요.'));
   }
 
   const element = (
     <>
       <ProductManageSheet
         open={target?.step === 'menu'}
-        // 구매 완료 API(JEC-79)가 배포되기 전에는 상품 상세처럼 숨긴다.
-        canPurchase={purchasesEnabled}
+        canPurchase
         canDelete
         onSelect={select}
         onClose={close}
@@ -157,21 +138,15 @@ export function useProductManage() {
           />
         )}
       </AnimatePresence>
-      <Modal
+      <ProductDeleteDialog
         open={target?.step === 'delete'}
-        title="상품을 삭제할까요?"
-        description={'담긴 모든 보드에서 빠지고\n휴지통에 30일 동안 보관돼요.'}
-        onClose={() => !deleting && close()}
-        actions={
-          <>
-            <Button variant="secondary" onClick={close} disabled={deleting}>
-              취소
-            </Button>
-            <Button onClick={remove} loading={deleting}>
-              삭제하기
-            </Button>
-          </>
+        deleting={deleting}
+        unconfirmed={Boolean(target && deletion.unconfirmed.has(target.product.cardId))}
+        message={
+          target?.product.cardId === deletion.message?.cardId ? deletion.message?.text : undefined
         }
+        onClose={close}
+        onConfirm={() => target && void deletion.remove(target.product.cardId, close)}
       />
     </>
   );

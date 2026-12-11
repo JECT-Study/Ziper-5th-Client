@@ -1,14 +1,10 @@
-import { createFileRoute, notFound, useLocation, useRouter } from '@tanstack/react-router';
-import { purchasesEnabled } from '../../../features/product-detail/purchases';
+import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { parseProductSort } from '../../../features/product-detail/product-sort';
 import { PurchasedScreen } from '../../../features/product-detail/purchased-screen';
 import { waitForRouteExit } from '../../../shared/wait-for-route-exit';
 
 export const Route = createFileRoute('/_app/boards/purchased')({
   validateSearch: (search: Record<string, unknown>) => ({ sort: parseProductSort(search.sort) }),
-  beforeLoad: () => {
-    if (!purchasesEnabled) throw notFound();
-  },
   head: () => ({ meta: [{ title: '구매 완료 목록 | Ziper' }] }),
   component: PurchasedRoute,
   errorComponent: () => <PurchasedRoute entryError />,

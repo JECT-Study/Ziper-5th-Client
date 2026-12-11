@@ -5,15 +5,15 @@
 ## 범위와 실행
 
 - 로그인 후 `/products/<내 상품 ID>`를 열면 상세 조회·수정·활성 보드 선택·원본 이동 기록을 사용할 수 있다. 개발 서버는 `/api` 프록시, 배포 웹은 `https://api.ziper.cc`를 사용한다.
-- **구매 완료·구매 완료 목록은 개발 모드의 로컬 fixture에서만 활성화된다.** [JEC-79](https://linear.app/ject5-team6/issue/JEC-79)의 실제 응답을 확인하기 전에는 배포 앱에서 관련 API를 호출하지 않는다.
+- [JEC-79](https://linear.app/ject5-team6/issue/JEC-79)의 구매 전환과 구매 목록은 생성된 API를 쓴다. 구매를 완료하면 모든 보드 연결이 해제되고 재발견 대상에서도 빠진다.
 - 보드 상세에서 상품을 열면 같은 WebView 안에서 이동한다. 뒤로 가면 보드가 다시 조회되어 수정·구매 결과가 반영된다. 구매 목록에서 연 상세의 ‘구매 완료 목록 보기’는 기존 목록으로 돌아가며 정렬을 유지한다.
-- 범위 밖: 보드별 상품 제거·휴지통 이동과 보드 화면 관리([JEC-22](https://linear.app/ject5-team6/issue/JEC-22)), 휴지통 복구(JEC-27), 재발견 스와이프(JEC-21).
+- 상품 등록과 공유 저장이 성공하면 먼저 선택한 보드로 이동해 토스트를 한 번 표시한다. 보드를 열지 못하면 이동만 재시도한다.
 
 화면 상태는 아래 로컬 HTTP fixture로 확인한다. `/_reset`의 쿼리(예: `shopLinkStates=1`, `expiredSession=1`, `dropMutationReplies=1`)로 링크 상태·세션 만료·응답 유실을 재현한다. 개발 서버의 앱 내 `?preview=` 모드는 생성된 API 클라이언트로 옮기면서 없앴다.
 
 ### 로컬 HTTP 통합 검증
 
-`node --test e2e/jec23/mock-api.test.mjs`는 별도 루프백 포트에서 fixture를 띄워 구매 후 보드 매핑 보존·4종 정렬·커서·재발견 제외, 상세 조회·원본 이동의 14일 연기와 구매 목록 날짜순 변화를 검증한다. `/_state?at=<ISO-8601>`는 fixture 전용 진단이며 앱은 호출하지 않는다.
+`node --test e2e/jec23/mock-api.test.mjs`는 별도 루프백 포트에서 fixture를 띄워 구매 후 보드 연결 해제·4종 정렬·커서·재발견 제외, 상세 조회·원본 이동이 구매 목록 정렬에 영향을 주지 않는지 검증한다. `/_state?at=<ISO-8601>`는 fixture 전용 진단이며 앱은 호출하지 않는다.
 
 ```sh
 # 터미널 1: 메모리 fixture, 로컬 루프백만 수신
@@ -43,7 +43,7 @@ fixture의 `/_reset`에 아래 쿼리를 붙여 `POST`하면 장애를 재현할
 | `expiredSession=1`                               | 상세·세션 재발급에 401 응답. 상품 주소에서 인증 오류 토스트를 확인한다.                                                                        |
 | `expireSessionOnEdit=1`                          | 첫 PATCH와 세션 재발급에 401 응답. 수정 초안을 유지하고 저장을 막으며 토스트만 표시한다(`edit-session-expiry.yaml`).                           |
 | `auth=email&expireSessionOnPurchase=1`           | 이메일 로그인 후 구매 확정 중 세션 만료. 인증 오류 토스트가 표시되고 로그인 화면으로 이동하지 않는다(`email-purchase-expiry.yaml`).            |
-| `removedBeforePurchase=1`                        | 구매 확정 직전 상품이 삭제되고 POST는 400을 반환한다. `e2e/jec23/purchase-stale-card.yaml` 실행.                                               |
+| `removedBeforePurchase=1`                        | 구매 확정 직전 상품이 삭제되고 POST는 404를 반환한다. `e2e/jec23/purchase-stale-card.yaml` 실행.                                               |
 | `duplicateBoardOnCreate=1`                       | 보드 선택 조회 이후 같은 이름의 보드가 다른 기기에서 생성되고, 첫 생성 요청은 409. `e2e/jec23/edit-board-name-conflict.yaml` 실행.             |
 | `deleteBoardOnEdit=1`                            | 첫 PATCH 직전 가을 코디 보드를 제거. `e2e/jec23/edit-stale-board.yaml` 실행.                                                                   |
 | `removeCardOnEdit=1`                             | 첫 PATCH 직전 상품이 다른 곳에서 삭제된다. 보드 진입은 `edit-removed-product.yaml`, 구매 목록 진입은 `purchased-edit-removed.yaml`을 실행한다. |
@@ -55,7 +55,7 @@ fixture의 `/_reset`에 아래 쿼리를 붙여 `POST`하면 장애를 재현할
 
 `dropEditBeforeCommit=1&failEditStatusRead=1`이면 첫 수정 상태 확인만 코드 없는 404를 반환한다. fixture 데이터는 삭제하지 않는다. `mirrorWhileEditing=1`은 위의 응답 유실 옵션과 함께 사용한다. 린넨 블라우스의 원본 URL은 유지하고, 첫 PATCH 처리 시 미러 상태를 `PENDING`에서 `READY`로 바꿔 파일 ID를 붙인다.
 
-fixture는 JEC-79 문서의 구매 POST와 잠정 목록 응답 `{ items, nextCursor }`를 사용한다. 실제 OpenAPI가 나오면 목록 항목 필드·커서·충돌 오류를 대조하고 mock 게이트를 운영 연동으로 바꿔야 한다.
+fixture의 구매 전환과 목록 응답은 [배포 커밋 `efbe9b4`](https://github.com/JECT-Study/Ziper-5th-Server/actions/runs/48760892368)의 OpenAPI를 따른다. 목록은 최초 등록 날짜 또는 가격으로 정렬하며, 각 항목은 대표 태그와 표시 이미지 URL을 하나씩 반환한다.
 
 ## 배포 계약
 
@@ -77,14 +77,14 @@ fixture는 JEC-79 문서의 구매 POST와 잠정 목록 응답 `{ items, nextCu
 현재 UI는 [D-1 최신 시안](https://www.figma.com/design/aofNB0TCRM7yMND4bLj0ih?node-id=1025-12670)의 라임색·Pretendard, 공통 헤더·하단 원본 이동 버튼, 수정 바텀시트, 구매 확인 모달을 사용한다. 상세의 도안은 Figma 원본을 축소해 로컬에 포함했다. 초기 PRD2 레퍼런스는 [Flow 5 561:5912](https://www.figma.com/design/aofNB0TCRM7yMND4bLj0ih?node-id=561-5912)이다.
 
 - 최신 D-1 상세의 연한 라임 메모와 38px 소속 보드 칩을 적용했다. 가격은 시안처럼 금액만 표시한다. 최신 수정 프레임 `1085:10015`의 네 가지 입력·보드 체크 목록·‘새 보드 만들기’를 반영했고, 정상 수정에는 이미지 변경 UI가 없으며 기존 이미지를 유지한다. 기존 이미지를 사용할 수 없는 경우에만 대체 도안을 선택할 수 있다. ‘이미지 업로드 실패’ 흐름(`1085:10320` → `1085:10663`)은 저장 후 상세에서 기본 이미지와 안내를 표시한다. PATCH는 상품 URL을 수정하지 않는다.
-- 상세의 상품 관리 메뉴는 브라우저와 앱 모두 공통 바텀시트(구매 완료·상품 수정)를 사용한다. D-1의 ‘이 보드에서 삭제’는 JEC-22 범위라 연결하지 않았다.
-- 독립 구매 목록은 기존 보드 상품 카드(`ProductCard`)와 하단 탐색을 재사용한다. 서명 이미지가 실패하면 원본 이미지를 시도하고, 그다음 카테고리 도안을 사용한다. 구매한 상품의 수정은 카드 → 상세 → ‘상품 수정’을 사용한다. 카드의 더보기 바로가기·구매 취소·삭제는 별도 정책이 확정될 때까지 연결하지 않는다.
+- 상세와 보드 카드의 상품 관리 메뉴는 상품 수정, 삭제, 구매 완료 순서다. 삭제를 확인하면 상품을 휴지통으로 보내고, 이미 구매한 상품은 구매 완료 항목을 숨긴다.
+- 구매 목록은 기존 보드 상품 카드(`ProductCard`)와 하단 탐색을 재사용한다. 서버가 준 표시 이미지가 실패하면 카테고리 도안을 사용한다. 구매한 상품은 상세 화면에서 수정하거나 삭제할 수 있다. 판매 종료 여부도 상세에서 확인한다.
 
 ## 외부 이동
 
 `external.open.v1 / externalOpenV1`을 협상한다. 웹과 네이티브 양쪽에서 HTTP(S)·userinfo/제어문자 등을 검사하고, 네이티브는 현재 활성 문서에서만 `Linking.openURL`을 호출한다. 기존 외부 문서·팝업 차단 정책을 완화하지 않는다.
 
-브라우저에서는 클릭 안에서 창을 열고 opener를 제거한 뒤 이동한다. 앱의 미지원·오류·응답 유실에는 웹 fallback을 실행하지 않는다. 상세와 구매 목록에서는 외부 열기 성공 후 원본 이벤트를 기록한다. 화면을 이미 떠났다면 요청을 시작하지 않으며, 각 원본 요청은 15초에 종료하고 자동 재전송하지 않는다. `ProductCard.resetRediscoveryCycle`은 `updated_at`도 변경하므로, 구매 목록에서 원본 방문을 기록한 뒤 날짜순(`RECENT`/`OLDEST`)이면 첫 페이지를 다시 읽는다. 가격순은 기존 커서를 사용한다.
+브라우저에서는 클릭 안에서 창을 열고 opener를 제거한 뒤 이동한다. 앱의 미지원·오류·응답 유실에는 웹 fallback을 실행하지 않는다. 상세와 구매 목록에서는 외부 열기 성공 후 원본 이벤트를 기록한다. 화면을 이미 떠났다면 요청을 시작하지 않으며, 각 원본 요청은 15초에 종료하고 자동 재전송하지 않는다. 구매 목록의 날짜순은 최초 등록 날짜를 기준으로 한다.
 
 ## 사용한 공식 문서
 

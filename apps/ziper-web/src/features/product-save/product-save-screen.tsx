@@ -19,7 +19,6 @@ import {
   LoadingScreen,
   SegmentedControl,
   TextField,
-  Toast,
 } from '../../components';
 import {
   productLimits,
@@ -58,10 +57,9 @@ type ScreenProps = {
   url: string | null;
   extract?: ExtractProduct | null;
   onClose: () => void | Promise<unknown>;
-  onViewProduct?: (cardId: number) => Promise<unknown>;
+  onOpenBoard: (boardId: number) => Promise<unknown>;
   entryMode?: 'auto' | 'manual' | 'web';
   initialDraft?: InitialDraft;
-  savedMessage?: string;
 };
 
 export function ScreenShell({
@@ -194,10 +192,9 @@ function ProductForm({
   lookup,
   sourceURL,
   onClose,
-  onViewProduct,
+  onOpenBoard,
   entryMode,
   initialDraft,
-  savedMessage = '보드에 상품을 저장했어요.',
 }: Omit<ScreenProps, 'url'> & {
   lookup: Ready;
   sourceURL: string;
@@ -255,20 +252,20 @@ function ProductForm({
       busy.current = true;
       setSaveResult(null);
       try {
-        setSaveResult(
-          await saveProduct.mutateAsync({
-            url,
-            sharedUrl: sourceURL === url ? null : sourceURL,
-            shop,
-            name: fields.productTitle,
-            price: fields.price,
-            metadataSource: product ? 'CLIENT' : 'MANUAL',
-            image,
-            tags: fields.tags,
-            memo: fields.memo,
-            boardIds: fields.boardIds,
-          }),
-        );
+        const result = await saveProduct.mutateAsync({
+          url,
+          sharedUrl: sourceURL === url ? null : sourceURL,
+          shop,
+          name: fields.productTitle,
+          price: fields.price,
+          metadataSource: product ? 'CLIENT' : 'MANUAL',
+          image,
+          tags: fields.tags,
+          memo: fields.memo,
+          boardIds: fields.boardIds,
+        });
+        setSaveResult(result);
+        if (result.status === 'done') await openBoard(result.boardId);
       } catch {
         setSaveResult({ status: 'unknown' });
       } finally {
@@ -355,27 +352,25 @@ function ProductForm({
     }
   }
 
+  async function openBoard(boardId: number) {
+    setOpening('busy');
+    try {
+      await onOpenBoard(boardId);
+    } catch {
+      setOpening('error');
+    }
+  }
+
   if (saveResult?.status === 'done') {
     return (
-      <ScreenShell onClose={onClose} busy={opening === 'busy'}>
-        <Toast>{savedMessage}</Toast>
-        {onViewProduct && (
+      <ScreenShell onClose={onClose} busy={opening !== 'error'}>
+        {opening === 'error' ? (
           <footer className={styles.footer}>
-            {opening === 'error' && <p role="alert">상품 상세를 열지 못했어요.</p>}
-            <Button
-              loading={opening === 'busy'}
-              onClick={async () => {
-                setOpening('busy');
-                try {
-                  await onViewProduct(saveResult.cardId);
-                } catch {
-                  setOpening('error');
-                }
-              }}
-            >
-              상품 상세 보기
-            </Button>
+            <p role="alert">상품을 저장했지만 보드를 열지 못했어요.</p>
+            <Button onClick={() => void openBoard(saveResult.boardId)}>보드 열기</Button>
           </footer>
+        ) : (
+          <LoadingScreen message="상품을 저장한 보드를 여는 중이에요" />
         )}
       </ScreenShell>
     );

@@ -21,7 +21,6 @@ import { loadGuideSeen, saveGuideSeen } from './swipe-guide';
 const selectTab = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
-vi.mock('../product-detail/purchases', () => ({ purchasesEnabled: true }));
 vi.mock('../../shared/use-tab-navigation', () => ({ useTabNavigation: () => selectTab }));
 vi.mock('../../bridge/provider', () => ({
   usePlatform: () => ({ status: 'ready', platform: { navigation: { push: vi.fn() } } }),

@@ -20,6 +20,7 @@ export default defineConfig({
         mutator: { path: './src/http.ts', name: 'http' },
         operations: {
           getBoardProducts: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
+          getPurchasedProducts: { query: { useInfinite: true, useInfiniteQueryParam: 'cursor' } },
         },
         query: { usePrefetch: true, useSuspenseQuery: true },
         useDates: true,

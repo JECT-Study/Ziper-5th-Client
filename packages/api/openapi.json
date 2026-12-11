@@ -1457,6 +1457,109 @@
           }
         }
       }
+    },
+    "/api/v1/products/{cardId}/purchase": {
+      "post": {
+        "tags": ["구매 완료"],
+        "summary": "상품 구매 완료 전환",
+        "description": "본인의 활성 상품 카드 한 건을 구매 완료로 바꾸고 모든 보드 연결을 해제합니다. 일반 보드 및 재발견 대상에서 제외합니다.",
+        "operationId": "purchase",
+        "parameters": [
+          {
+            "name": "cardId",
+            "in": "path",
+            "description": "구매 완료할 카드 ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseProductResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/products/purchased": {
+      "get": {
+        "tags": ["구매 완료"],
+        "summary": "구매 완료 상품 목록",
+        "description": "보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.",
+        "operationId": "getPurchased",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "RECENT | OLDEST | PRICE_ASC | PRICE_DESC (기본 RECENT)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "직전 응답의 nextCursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "페이지 크기 1~100 (기본 20)",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasedProductListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["구매 완료"],
+        "summary": "구매 완료 상품 휴지통 이동",
+        "description": "productIds에 카드 ID를 1개 또는 여러 개 지정합니다. 본인 구매 완료 상품을 한 트랜잭션에서 휴지통으로 옮기며, 하나라도 유효하지 않으면 전체 요청을 거절합니다.",
+        "operationId": "deletePurchased",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletePurchasedProductsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "선택한 상품 휴지통 이동 완료"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3509,6 +3612,120 @@
           }
         },
         "required": ["reason"]
+      },
+      "PurchaseProductResponse": {
+        "type": "object",
+        "description": "상품 구매 완료 전환 응답",
+        "properties": {
+          "cardId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 카드 ID"
+          },
+          "status": {
+            "type": "string",
+            "description": "구매 상태",
+            "enum": ["PLANNED", "PURCHASED"],
+            "example": "PURCHASED"
+          },
+          "affectedBoardCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "이 상품이 연결된 활성 보드 수"
+          }
+        },
+        "required": ["affectedBoardCount", "cardId", "status"]
+      },
+      "PurchasedProductListResponse": {
+        "type": "object",
+        "description": "구매 완료 상품 목록 응답",
+        "properties": {
+          "totalCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "전체 구매 완료 상품 수"
+          },
+          "items": {
+            "type": "array",
+            "description": "현재 페이지 상품 목록",
+            "items": {
+              "$ref": "#/components/schemas/PurchasedProductItemResponse"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "다음 페이지 커서 (없으면 null)"
+          },
+          "hasNext": {
+            "type": "boolean",
+            "description": "다음 페이지 존재 여부"
+          }
+        },
+        "required": ["hasNext", "items", "totalCount"]
+      },
+      "PurchasedProductItemResponse": {
+        "type": "object",
+        "description": "구매 완료 상품 항목",
+        "properties": {
+          "cardId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "상품 카드 ID"
+          },
+          "productUrl": {
+            "type": "string",
+            "description": "원래 쇼핑몰 상품 URL"
+          },
+          "shop": {
+            "type": ["string", "null"],
+            "description": "쇼핑몰명 (없으면 null)"
+          },
+          "productTitle": {
+            "type": "string",
+            "description": "상품명"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64",
+            "description": "가격 (원)"
+          },
+          "imageUrl": {
+            "type": ["string", "null"],
+            "description": "표시 이미지 URL (저장소 썸네일 우선, 없으면 원본 이미지, 둘 다 없으면 null)"
+          },
+          "fallbackIcon": {
+            "type": ["string", "null"],
+            "description": "이미지가 없을 때 사용할 대체 아이콘",
+            "enum": ["TOP", "PANTS", "SKIRT", "ACCESSORY", "BEAUTY"]
+          },
+          "tag": {
+            "type": "null",
+            "$ref": "#/components/schemas/TagResponse",
+            "description": "대표 태그 하나 (기본 태그 우선, ID 오름차순; 없으면 null)"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "상품 카드 최초 등록 시각"
+          }
+        },
+        "required": ["cardId", "createdAt", "price", "productTitle", "productUrl"]
+      },
+      "DeletePurchasedProductsRequest": {
+        "type": "object",
+        "description": "구매 완료 상품을 휴지통으로 이동하는 요청",
+        "properties": {
+          "productIds": {
+            "type": "array",
+            "description": "휴지통으로 이동할 본인 구매 완료 카드 ID (1개 이상)",
+            "example": [1, 2],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        },
+        "required": ["productIds"]
       }
     },
     "securitySchemes": {

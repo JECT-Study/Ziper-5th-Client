@@ -232,35 +232,20 @@ async function renderList(purchases: ProductPurchases, onOpenOriginal = vi.fn())
   return { ...view, press: (text: string) => view.run(() => view.button(text).click()) };
 }
 
-it('tries the original image when the signed image fails in a card', async () => {
+it('renders the single representative tag and falls back when the display image fails', async () => {
   const { purchases } = createPreviewApi('purchased');
-  const imageFileUrl = 'https://storage.example/signed.webp';
-  const imageUrl = 'https://shop.example/original.jpg';
+  const imageUrl = 'https://storage.example/display.webp';
   purchases.list = async () => ({
-    items: [{ ...sampleProduct, imageFileUrl, imageUrl }],
+    items: [{ ...sampleProduct, tag: sampleProduct.tags[0], imageUrl }],
     nextCursor: null,
   });
   await using view = await renderList(purchases);
   const photo = () => view.container.querySelector<HTMLImageElement>('article img')!;
-  expect(photo().src).toBe(imageFileUrl);
-  await act(async () => photo().dispatchEvent(new Event('error')));
   expect(photo().src).toBe(imageUrl);
+  expect(view.container.textContent).toContain(sampleProduct.tags[0].title);
+  expect(view.container.textContent).not.toContain(sampleProduct.tags[1].title);
   await act(async () => photo().dispatchEvent(new Event('error')));
   expect(photo().src).toContain('tops');
-});
-
-it('shows an unavailable original link without offering to open it', async () => {
-  const { purchases } = createPreviewApi('purchased');
-  purchases.list = async () => ({
-    items: [{ ...sampleProduct, link: { status: 'REMOVED' } }],
-    nextCursor: null,
-  });
-  const onOpenOriginal = vi.fn();
-  await using view = await renderList(purchases, onOpenOriginal);
-  const original = view.button('원본 상품 접근불가');
-  expect(original.disabled).toBe(true);
-  await act(() => original.click());
-  expect(onOpenOriginal).not.toHaveBeenCalled();
 });
 
 it('renders an empty list without offering pagination', async () => {

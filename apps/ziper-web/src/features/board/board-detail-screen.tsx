@@ -27,8 +27,7 @@ const SORTS: { value: GetBoardProductsSort; label: string }[] = [
 
 type BoardDetailScreenProps = {
   boardId: number;
-  /** 들어오자마자 띄울 토스트. created 는 방금 만든 보드, restored 는 휴지통에서 복구한 보드. */
-  notice?: 'created' | 'restored';
+  notice?: 'created' | 'restored' | 'saved';
   onNoticeShown: () => void;
 };
 
@@ -51,14 +50,17 @@ export function BoardDetailScreen({ boardId, notice, onNoticeShown }: BoardDetai
   const pages = products.data?.pages;
   const page = pages && { ...pages[0].data, items: pages.flatMap(({ data }) => data.items) };
 
-  const announced = useRef(false);
+  const announced = useRef<typeof notice>(undefined);
   useEffect(() => {
-    if (!notice || !page || announced.current) return;
-    announced.current = true;
+    if (!notice) announced.current = undefined;
+    if (!notice || !page || announced.current === notice) return;
+    announced.current = notice;
     showToast(
       notice === 'created'
         ? `${page.name} 보드를 만들었어요`
-        : `${page.name} 보드로 상품을 복구했어요`,
+        : notice === 'restored'
+          ? `${page.name} 보드로 상품을 복구했어요`
+          : '보드에 상품을 저장했어요.',
     );
     onNoticeShown();
   }, [notice, page, onNoticeShown]);

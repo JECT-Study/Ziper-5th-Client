@@ -42,6 +42,7 @@ import type {
   CreateProductCardRequest,
   CreateProductCardResponse,
   CreateTagRequest,
+  DeletePurchasedProductsRequest,
   DeleteTagParams,
   EmailCodeRequest,
   EmailLoginRequest,
@@ -50,6 +51,7 @@ import type {
   ExtractionRulesResponse,
   GetBoardProductsParams,
   GetHomeSummaryParams,
+  GetPurchasedProductsParams,
   HomeSummaryResponse,
   ImageUploadResponse,
   IssueResponse,
@@ -67,6 +69,8 @@ import type {
   ProductLinkStatusResponse,
   ProductUrlCheckRequest,
   ProductUrlCheckResponse,
+  PurchaseProductResponse,
+  PurchasedProductListResponse,
   RediscoveryActionRequest,
   RediscoveryActionResponse,
   RediscoveryCardListResponse,
@@ -6965,4 +6969,723 @@ export const useChangePassword = <TError = ErrorType<unknown>, TContext = unknow
   TContext
 > => {
   return useMutation(getChangePasswordMutationOptions(options), queryClient);
+};
+
+export type purchaseProductResponse200 = {
+  data: PurchaseProductResponse;
+  status: 200;
+};
+
+export type purchaseProductResponseSuccess = purchaseProductResponse200 & {
+  headers: Headers;
+};
+
+export type purchaseProductResponse = purchaseProductResponseSuccess;
+
+export const getPurchaseProductUrl = (cardId: number) => {
+  return `/api/v1/products/${encodeURIComponent(String(cardId))}/purchase`;
+};
+
+/**
+ * 본인의 활성 상품 카드 한 건을 구매 완료로 바꾸고 모든 보드 연결을 해제합니다. 일반 보드 및 재발견 대상에서 제외합니다.
+ * @summary 상품 구매 완료 전환
+ */
+export const purchaseProduct = async (
+  cardId: number,
+  options?: Parameters<typeof http>[1],
+): Promise<purchaseProductResponse> => {
+  return http<purchaseProductResponse>(getPurchaseProductUrl(cardId), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getPurchaseProductMutationKey = () => ['purchaseProduct'] as const;
+
+export const getPurchaseProductMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof purchaseProduct>>,
+    TError,
+    PurchaseProductMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof purchaseProduct>>,
+  TError,
+  PurchaseProductMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPurchaseProductMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof purchaseProduct>>,
+    PurchaseProductMutationVariables
+  > = (props) => {
+    const { cardId } = props ?? {};
+
+    return purchaseProduct(cardId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PurchaseProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof purchaseProduct>>
+>;
+
+export type PurchaseProductMutationError = ErrorType<unknown>;
+export type PurchaseProductMutationVariables = { cardId: number };
+
+/**
+ * 본인의 활성 상품 카드 한 건을 구매 완료로 바꾸고 모든 보드 연결을 해제합니다. 일반 보드 및 재발견 대상에서 제외합니다.
+ * @summary 상품 구매 완료 전환
+ */
+export const usePurchaseProduct = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof purchaseProduct>>,
+      TError,
+      PurchaseProductMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof purchaseProduct>>,
+  TError,
+  PurchaseProductMutationVariables,
+  TContext
+> => {
+  return useMutation(getPurchaseProductMutationOptions(options), queryClient);
+};
+
+export type getPurchasedProductsResponse200 = {
+  data: PurchasedProductListResponse;
+  status: 200;
+};
+
+export type getPurchasedProductsResponseSuccess = getPurchasedProductsResponse200 & {
+  headers: Headers;
+};
+
+export type getPurchasedProductsResponse = getPurchasedProductsResponseSuccess;
+
+export const getGetPurchasedProductsUrl = (params?: GetPurchasedProductsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/products/purchased?${stringifiedParams}`
+    : `/api/v1/products/purchased`;
+};
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export const getPurchasedProducts = async (
+  params?: GetPurchasedProductsParams,
+  options?: Parameters<typeof http>[1],
+): Promise<getPurchasedProductsResponse> => {
+  return http<getPurchasedProductsResponse>(getGetPurchasedProductsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetPurchasedProductsInfiniteQueryKey = (params?: GetPurchasedProductsParams) => {
+  return ['infinite', `/api/v1/products/purchased`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPurchasedProductsQueryKey = (params?: GetPurchasedProductsParams) => {
+  return [`/api/v1/products/purchased`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetPurchasedProductsInfiniteQueryOptions = <
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    GetPurchasedProductsParams['cursor']
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPurchasedProductsInfiniteQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    QueryKey,
+    GetPurchasedProductsParams['cursor']
+  > = ({ signal, pageParam }) =>
+    getPurchasedProducts(
+      { ...params, cursor: pageParam ?? params?.['cursor'] },
+      { signal, ...requestOptions },
+    );
+
+  return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    TError,
+    TData,
+    QueryKey,
+    GetPurchasedProductsParams['cursor']
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPurchasedProductsInfiniteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPurchasedProducts>>
+>;
+export type GetPurchasedProductsInfiniteQueryError = ErrorType<unknown>;
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    GetPurchasedProductsParams['cursor']
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetPurchasedProductsParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          QueryKey
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    GetPurchasedProductsParams['cursor']
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          QueryKey
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    GetPurchasedProductsParams['cursor']
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    GetPurchasedProductsParams['cursor']
+  >,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPurchasedProductsInfiniteQueryOptions(params, options);
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as UseInfiniteQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export const prefetchGetPurchasedProductsInfiniteQuery = async <
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof getPurchasedProducts>>,
+        TError,
+        TData,
+        QueryKey,
+        GetPurchasedProductsParams['cursor']
+      >
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetPurchasedProductsInfiniteQueryOptions(params, options);
+
+  await queryClient.infiniteQuery(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetPurchasedProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPurchasedProductsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPurchasedProducts>>> = ({ signal }) =>
+    getPurchasedProducts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPurchasedProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPurchasedProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPurchasedProducts>>
+>;
+export type GetPurchasedProductsQueryError = ErrorType<unknown>;
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProducts<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetPurchasedProductsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasedProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProducts<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPurchasedProducts>>,
+          TError,
+          Awaited<ReturnType<typeof getPurchasedProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProducts<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProducts<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPurchasedProductsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export const prefetchGetPurchasedProductsQuery = async <
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  queryClient: QueryClient,
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+): Promise<QueryClient> => {
+  const queryOptions = getGetPurchasedProductsQueryOptions(params, options);
+
+  await queryClient.query(queryOptions).catch(() => {});
+
+  return queryClient;
+};
+
+export const getGetPurchasedProductsSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPurchasedProductsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPurchasedProducts>>> = ({ signal }) =>
+    getPurchasedProducts(params, { signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & {
+    throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never };
+  };
+};
+
+export type GetPurchasedProductsSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPurchasedProducts>>
+>;
+export type GetPurchasedProductsSuspenseQueryError = ErrorType<unknown>;
+
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsSuspense<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params: undefined | GetPurchasedProductsParams,
+  options: {
+    query: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsSuspense<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsSuspense<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * 보드별 중복 없이 상품 카드마다 한 번만 반환합니다. 기본은 최초 등록 최신순이며 4종 정렬과 커서 페이지네이션을 지원합니다.
+ * @summary 구매 완료 상품 목록
+ */
+export function useGetPurchasedProductsSuspense<
+  TData = Awaited<ReturnType<typeof getPurchasedProducts>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetPurchasedProductsParams,
+  options?: {
+    query?: Partial<
+      UseSuspenseQueryOptions<Awaited<ReturnType<typeof getPurchasedProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetPurchasedProductsSuspenseQueryOptions(params, options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type deletePurchasedResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deletePurchasedResponseSuccess = deletePurchasedResponse204 & {
+  headers: Headers;
+};
+
+export type deletePurchasedResponse = deletePurchasedResponseSuccess;
+
+export const getDeletePurchasedUrl = () => {
+  return `/api/v1/products/purchased`;
+};
+
+/**
+ * productIds에 카드 ID를 1개 또는 여러 개 지정합니다. 본인 구매 완료 상품을 한 트랜잭션에서 휴지통으로 옮기며, 하나라도 유효하지 않으면 전체 요청을 거절합니다.
+ * @summary 구매 완료 상품 휴지통 이동
+ */
+export const deletePurchased = async (
+  deletePurchasedProductsRequest: DeletePurchasedProductsRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<deletePurchasedResponse> => {
+  return http<deletePurchasedResponse>(getDeletePurchasedUrl(), {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(deletePurchasedProductsRequest),
+  });
+};
+
+export const getDeletePurchasedMutationKey = () => ['deletePurchased'] as const;
+
+export const getDeletePurchasedMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deletePurchased>>,
+    TError,
+    DeletePurchasedMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof http>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deletePurchased>>,
+  TError,
+  DeletePurchasedMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeletePurchasedMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deletePurchased>>,
+    DeletePurchasedMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return deletePurchased(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeletePurchasedMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deletePurchased>>
+>;
+export type DeletePurchasedMutationBody = DeletePurchasedProductsRequest;
+export type DeletePurchasedMutationError = ErrorType<unknown>;
+export type DeletePurchasedMutationVariables = { data: DeletePurchasedProductsRequest };
+
+/**
+ * productIds에 카드 ID를 1개 또는 여러 개 지정합니다. 본인 구매 완료 상품을 한 트랜잭션에서 휴지통으로 옮기며, 하나라도 유효하지 않으면 전체 요청을 거절합니다.
+ * @summary 구매 완료 상품 휴지통 이동
+ */
+export const useDeletePurchased = <TError = ErrorType<unknown>, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deletePurchased>>,
+      TError,
+      DeletePurchasedMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof http>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deletePurchased>>,
+  TError,
+  DeletePurchasedMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeletePurchasedMutationOptions(options), queryClient);
 };

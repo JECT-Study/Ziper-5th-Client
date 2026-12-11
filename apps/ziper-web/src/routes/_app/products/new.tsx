@@ -79,7 +79,16 @@ function RegisterProduct() {
         key={submittedURL}
         url={submittedURL}
         onClose={close}
-        onViewProduct={(cardId) => platform.navigation.replace('/products/' + cardId)}
+        onOpenBoard={(boardId) =>
+          status === 'native'
+            ? platform.navigation.replace(`/boards/${boardId}?saved=1`)
+            : navigate({
+                to: '/boards/$boardId',
+                params: { boardId },
+                search: { created: undefined, restored: undefined, saved: true },
+                replace: true,
+              })
+        }
       />
     );
   }

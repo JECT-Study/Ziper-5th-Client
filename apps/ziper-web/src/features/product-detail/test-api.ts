@@ -2,6 +2,9 @@
 import { ApiError } from '@ziper/api/http';
 import {
   getCreateBoardMockHandler,
+  getDeleteProductCardMockHandler,
+  getGetPurchasedProductsMockHandler,
+  getPurchaseProductMockHandler,
   getGetBoardsMockHandler,
   getGetProductCardDetailMockHandler,
   getOpenOriginalUrlMockHandler,
@@ -11,13 +14,13 @@ import {
 import type {
   BoardSummaryResponse,
   ProductCardDetailResponse,
+  PurchasedProductItemResponse as PurchasedProduct,
   UpdateProductCardRequest,
 } from '@ziper/api/schemas';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { server } from '../../test/server';
 import type { ProductErrorCode } from './product-errors';
 import type { ProductSort } from './product-sort';
-import type { PurchasedProduct } from './purchases';
 
 type Product = ProductCardDetailResponse;
 export type TestBoard = { boardId: number; name: string; productCount?: number };
@@ -77,6 +80,7 @@ export type TestApi = {
   createBoard(name: string): Promise<TestBoard>;
   update(cardId: number, input: UpdateProductCardRequest): Promise<Outcome<Product>>;
   openOriginal(cardId: number, signal: AbortSignal): Promise<void>;
+  remove(cardId: number): Promise<void>;
   purchases: {
     complete(
       cardId: number,
@@ -85,7 +89,7 @@ export type TestApi = {
       sort: ProductSort,
       signal: AbortSignal,
       cursor?: string,
-    ): Promise<{ items: readonly PurchasedProduct[]; nextCursor: string | null }>;
+    ): Promise<{ items: PurchasedProduct[]; nextCursor: string | null }>;
   };
 };
 
@@ -139,11 +143,12 @@ export function createPreviewApi(mode: string): TestApi {
       async complete() {
         if (mode === 'failed') return rejected('failed');
         if (mode === 'unknown') return unknownOutcome;
-        product = { ...product, status: 'PURCHASED' };
+        const affectedBoardCount = product.boards.length;
+        product = { ...product, status: 'PURCHASED', boards: [] };
         return done({
           cardId: product.cardId,
           status: 'PURCHASED' as const,
-          affectedBoardCount: product.boards.length,
+          affectedBoardCount,
         });
       },
       async list(sort, signal, cursor) {
@@ -162,12 +167,15 @@ export function createPreviewApi(mode: string): TestApi {
         }
         const start = cursor === '2' ? 2 : 0;
         return {
-          items: items.slice(start, start + 2),
+          items: items
+            .slice(start, start + 2)
+            .map((item) => ({ ...item, tag: product.tags[0] ?? null })),
           nextCursor: items.length > start + 2 ? '2' : null,
         };
       },
     },
     async openOriginal() {},
+    async remove() {},
   };
 }
 
@@ -217,21 +225,23 @@ const boardResponse = (board: TestBoard): BoardSummaryResponse => ({
 /** 화면이 보내는 요청을 api 의 메서드로 넘긴다. 메서드는 요청 때마다 다시 읽어 바꿔 끼울 수 있다. */
 export function serve(api: TestApi) {
   const handlers = [
-    http.get('*/api/v1/products/purchased', ({ request }) =>
+    getGetPurchasedProductsMockHandler(({ request }) =>
       reply(async () => {
         const params = new URL(request.url).searchParams;
-        return api.purchases.list(
+        const page = await api.purchases.list(
           params.get('sort') as ProductSort,
           request.signal,
           params.get('cursor') ?? undefined,
         );
-      }).then((body) => HttpResponse.json(body)),
+        return { ...page, totalCount: page.items.length, hasNext: page.nextCursor !== null };
+      }),
     ),
-    http.post('*/api/v1/products/:cardId/purchase', ({ params }) =>
-      reply(() => api.purchases.complete(Number(params.cardId))).then((body) =>
-        HttpResponse.json(body),
-      ),
+    getPurchaseProductMockHandler(({ params }) =>
+      reply(() => api.purchases.complete(Number(params.cardId))),
     ),
+    getDeleteProductCardMockHandler(async ({ params }) => {
+      await reply(() => api.remove(Number(params.cardId)));
+    }),
     getReissueMockHandler(() => {
       throw new HttpResponse(null, { status: 401 });
     }),

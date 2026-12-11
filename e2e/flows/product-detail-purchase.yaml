@@ -2,7 +2,10 @@
 # JEC-23 fixture 를 쓴다: 흐름마다 POST /_reset (로그인 상태) 후 실행한다.
 appId: com.ject.ziper
 ---
-- runFlow: ../subflows/launch.yaml
+- runFlow: ../subflows/start-dev-client.yaml
+- extendedWaitUntil:
+    visible: 내 보드
+    timeout: 90000
 - runFlow:
     file: ../subflows/open-link.yaml
     env:
@@ -16,11 +19,15 @@ appId: com.ject.ziper
 - extendedWaitUntil:
     visible: 구매 완료 목록
     timeout: 10000
+- tapOn: 오래된 순
 - tapOn: 오버핏 울 블렌드 니트 가디건
 - extendedWaitUntil:
     visible: '.*구매 완료한 상품이에요'
     timeout: 10000
 - assertNotVisible: 이동하기
 - tapOn: 상품 관리
-- assertNotVisible: 구매 완료
-- assertVisible: 상품 수정
+- extendedWaitUntil:
+    visible: 상품 수정
+    timeout: 10000
+- assertNotVisible: ^구매 완료$
+- assertVisible: ^삭제$

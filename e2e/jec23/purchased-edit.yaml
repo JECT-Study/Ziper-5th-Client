@@ -21,12 +21,17 @@ appId: com.ject.ziper
 - extendedWaitUntil:
     visible: 상품 수정
     timeout: 10000
-- assertNotVisible: 삭제
+- assertVisible: ^삭제$
 - tapOn: 상품 수정
 - extendedWaitUntil:
     visible: 수정 완료
     timeout: 10000
 - tapOn: 봄
+- swipe:
+    start: 55%,76%
+    end: 55%,35%
+    duration: 450
+- tapOn: '^기본 보드(\s*3개)?$'
 - tapOn: 수정 완료
 - extendedWaitUntil:
     visible: 구매 완료 목록 보기
@@ -36,5 +41,4 @@ appId: com.ject.ziper
     visible: 구매한 셔츠
     timeout: 10000
 - assertVisible: 구매한 바지
-- assertVisible: 봄
 - assertNotVisible: 구매 완료 목록 보기

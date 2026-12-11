@@ -23,7 +23,9 @@ appId: com.ject.ziper
     env:
       LINK: ziper://boards/purchased
 - extendedWaitUntil:
-    visible: ^품절$
+    visible: 구매한 바지
     timeout: 10000
-- assertVisible: 구매한 셔츠
-- assertVisible: 원본 상품 접근불가
+- tapOn: 구매한 바지
+- extendedWaitUntil:
+    visible: 원본 상품 접근불가
+    timeout: 10000

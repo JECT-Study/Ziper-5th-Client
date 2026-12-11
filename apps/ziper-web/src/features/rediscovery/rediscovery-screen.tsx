@@ -7,7 +7,6 @@ import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, HeaderSub, showToast } from '../../components';
 import { cx } from '../../components/cx';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
-import { purchasesEnabled } from '../product-detail/purchases';
 import { RediscoveryCardSkeleton } from './rediscovery-card';
 import { RediscoveryResult, SessionReport } from './rediscovery-result';
 import { saveResume, useResume } from './session-resume';
@@ -180,18 +179,15 @@ function Actions({ aboveGuide, purchasing = false, onDecide, onPurchase, childre
       >
         삭제
       </Button>
-      {/* 구매 완료 목록 API(JEC-79)가 배포되기 전에는 숨긴다. */}
-      {purchasesEnabled && (
-        <Button
-          variant="secondary"
-          className={styles.action}
-          disabled={disabled}
-          loading={purchasing}
-          onClick={onPurchase}
-        >
-          구매 완료
-        </Button>
-      )}
+      <Button
+        variant="secondary"
+        className={styles.action}
+        disabled={disabled}
+        loading={purchasing}
+        onClick={onPurchase}
+      >
+        구매 완료
+      </Button>
       <Button className={styles.action} disabled={disabled} onClick={() => onDecide?.('KEEP')}>
         유지
       </Button>

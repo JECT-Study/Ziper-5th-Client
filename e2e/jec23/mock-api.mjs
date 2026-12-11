@@ -1,4 +1,4 @@
-// Local HTTP fixture for the existing detail/board API plus the provisional JEC-79 contract.
+// Local HTTP fixture for the existing detail/board API and the deployed JEC-79 contract.
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
@@ -41,8 +41,8 @@ const seed = () => [
   product(7, '오버핏 울 블렌드 니트 가디건', 39000, [1, 2]),
   product(8, '린넨 블라우스', 29000, [1, 2]),
   product(9, '플리츠 스커트', 19000, [1]),
-  product(10, '구매한 셔츠', 45000, [2], 'PURCHASED'),
-  product(11, '구매한 바지', 50000, [2], 'PURCHASED'),
+  product(10, '구매한 셔츠', 45000, [], 'PURCHASED'),
+  product(11, '구매한 바지', 50000, [], 'PURCHASED'),
 ];
 // JEC-21: provisional rediscovery queue (JEC-80~82 contract), enabled with ?rediscovery=1.
 const rediscoverySeed = () =>
@@ -107,6 +107,7 @@ let nextUpdatedOrder = 1;
 let dropMutationReplies = false;
 let failMutationStatusRead = false;
 let failedStatusCardId = null;
+let failedStatusReads = 0;
 let summaryFailure = null;
 let dropEditBeforeCommit = false;
 let failEditStatusRead = false;
@@ -154,13 +155,13 @@ const summary = (items) => ({
 });
 
 function sorted(items, sort, boardId) {
-  // Board queries sort by the mapping's creation order; JEC-79 date sorts use updated_at.
+  // Board products sort by membership creation; purchased products sort by card creation.
   const orderOf = (card) =>
-    boardId === undefined ? card.updatedOrder : card.boardLinks.get(boardId);
+    boardId === undefined ? Date.parse(card.createdAt) : card.boardLinks.get(boardId);
   return items.toSorted((a, b) => {
     const recentFirst = orderOf(b) - orderOf(a) || b.cardId - a.cardId;
     if (sort === 'PRICE_ASC' || sort === 'PRICE_DESC') {
-      const tie = boardId === undefined ? b.cardId - a.cardId : recentFirst;
+      const tie = recentFirst;
       if (a.price === null || b.price === null) {
         return Number(a.price === null) - Number(b.price === null) || tie;
       }
@@ -202,7 +203,11 @@ createServer(async (req, res) => {
   };
   const committed = (body, statusCardId = null) => {
     if (!dropMutationReplies) return json(200, body);
-    if (failMutationStatusRead) failedStatusCardId = statusCardId;
+    if (failMutationStatusRead) {
+      failedStatusCardId = statusCardId;
+      // TanStack Query retries a transient GET once.
+      failedStatusReads = 2;
+    }
     console.log(method, pathname, 'committed; response dropped');
     res.destroy();
   };
@@ -579,12 +584,74 @@ createServer(async (req, res) => {
         failPurchasedOnce = null;
         return json(503, { code: 'TEMPORARY_FAILURE' });
       }
-      // JEC-79 allows a missing list price, while the deployed detail DTO requires one.
-      const items = purchased().map((card) =>
-        card.cardId === 11 ? { ...card, price: null } : card,
-      );
-      const page = pageOf(sorted(items, searchParams.get('sort')), cursor);
-      return page ? json(200, page) : json(400, { code: 'INVALID_CURSOR' });
+      const ordered = sorted(purchased(), searchParams.get('sort'));
+      const page = pageOf(ordered, cursor);
+      if (!page) return json(400, { code: 'INVALID_REQUEST' });
+      return json(200, {
+        ...page,
+        totalCount: ordered.length,
+        hasNext: page.nextCursor !== null,
+        items: page.items.map(
+          ({
+            cardId,
+            productUrl,
+            shop,
+            productTitle,
+            price,
+            imageUrl,
+            imageFileUrl,
+            fallbackIcon,
+            tags,
+            createdAt,
+          }) => ({
+            cardId,
+            productUrl,
+            shop,
+            productTitle,
+            price,
+            imageUrl: imageFileUrl ?? imageUrl,
+            fallbackIcon,
+            tag:
+              tags.toSorted(
+                (a, b) => Number(b.isDefault) - Number(a.isDefault) || a.tagId - b.tagId,
+              )[0] ?? null,
+            createdAt,
+          }),
+        ),
+      });
+    }
+    if (method === 'POST' && pathname === '/api/v1/products/url-check') {
+      const { url } = await readJson(req);
+      return json(200, {
+        canonicalUrl: url,
+        shop: null,
+        supported: false,
+        existingCardId: cards.find(({ productUrl }) => productUrl === url)?.cardId ?? null,
+      });
+    }
+    if (method === 'POST' && pathname === '/api/v1/products') {
+      const { productUrl, productTitle, price, boardIds, fallbackIcon, memo, tags } =
+        await readJson(req);
+      if (
+        !boardIds?.length ||
+        !boardIds.every((id) => boards.some((board) => board.boardId === id))
+      ) {
+        return json(400, { code: 'INVALID_BOARD_SELECTION' });
+      }
+      const cardId =
+        Math.max(...cards.map((card) => card.cardId), ...trash.map((card) => card.cardId)) + 1;
+      const card = product(cardId, productTitle, price, boardIds);
+      Object.assign(card, {
+        productUrl,
+        fallbackIcon,
+        memo,
+        createdAt: new Date().toISOString(),
+        boardLinks: new Map(boardIds.map((id) => [id, nextUpdatedOrder])),
+        tags: tags.map((title, i) => ({ title, tagId: i + 1, isDefault: false })),
+      });
+      nextUpdatedOrder += 1;
+      cards.push(card);
+      return json(201, { cardId, status: card.status, boardIds });
     }
     const boardPath = /^\/api\/v1\/boards\/(\d+)\/products$/.exec(pathname);
     if (boardPath) {
@@ -613,7 +680,7 @@ createServer(async (req, res) => {
       !productPath[2] &&
       Number(productPath[1]) === failedStatusCardId
     ) {
-      failedStatusCardId = null;
+      if (--failedStatusReads === 0) failedStatusCardId = null;
       return json(503, { code: 'TEMPORARY_FAILURE' });
     }
     const card = productPath && cards.find(({ cardId }) => cardId === Number(productPath[1]));
@@ -629,6 +696,13 @@ createServer(async (req, res) => {
       }
       recordVisit(card);
       return json(200, dto(card));
+    }
+    if (method === 'DELETE' && !productPath[2]) {
+      cards = cards.filter((item) => item !== card);
+      trash.unshift({ ...card, daysRemaining: 30 });
+      res.writeHead(204).end();
+      console.log(method, req.url, 204);
+      return;
     }
     if (method === 'PATCH' && !productPath[2]) {
       const body = await readJson(req);
@@ -707,19 +781,20 @@ createServer(async (req, res) => {
         // Simulates deletion elsewhere, between loading detail and confirming purchase.
         removedBeforePurchase = false;
         cards = cards.filter((item) => item !== card);
-        return json(400, { code: 'PRODUCT_CARD_NOT_FOUND' });
+        return json(404, { code: 'PRODUCT_CARD_NOT_FOUND' });
       }
       if (purchasedBeforePurchase && card.status === 'PLANNED') {
         // Another client confirmed between detail load and this confirmation.
         purchasedBeforePurchase = false;
         card.status = 'PURCHASED';
         card.updatedOrder = nextUpdatedOrder++;
+        card.boardLinks.clear();
       }
-      if (card.status === 'PURCHASED') return json(409, { code: 'ALREADY_PURCHASED' });
+      const affectedBoardCount = card.boardLinks.size;
       card.status = 'PURCHASED';
-      card.updatedOrder = nextUpdatedOrder++;
+      card.boardLinks.clear();
       return committed(
-        { cardId: card.cardId, status: card.status, affectedBoardCount: card.boardLinks.size },
+        { cardId: card.cardId, status: card.status, affectedBoardCount },
         card.cardId,
       );
     }

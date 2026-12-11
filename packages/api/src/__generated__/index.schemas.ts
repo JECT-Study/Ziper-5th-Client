@@ -1339,6 +1339,91 @@ export interface WithdrawUserRequest {
   reasonDetail?: string | null;
 }
 
+/**
+ * 구매 상태
+ */
+export type PurchaseProductResponseStatus = 'PLANNED' | 'PURCHASED';
+/**
+ * 상품 구매 완료 전환 응답
+ */
+export interface PurchaseProductResponse {
+  /** 상품 카드 ID */
+  cardId: number;
+  /** 구매 상태 */
+  status: PurchaseProductResponseStatus;
+  /** 이 상품이 연결된 활성 보드 수 */
+  affectedBoardCount: number;
+}
+
+/**
+ * 이미지가 없을 때 사용할 대체 아이콘
+ * @nullable
+ */
+export type PurchasedProductItemResponseFallbackIcon =
+  | 'TOP'
+  | 'PANTS'
+  | 'SKIRT'
+  | 'ACCESSORY'
+  | 'BEAUTY'
+  | null;
+/**
+ * 구매 완료 상품 항목
+ */
+export interface PurchasedProductItemResponse {
+  /** 상품 카드 ID */
+  cardId: number;
+  /** 원래 쇼핑몰 상품 URL */
+  productUrl: string;
+  /**
+   * 쇼핑몰명 (없으면 null)
+   * @nullable
+   */
+  shop?: string | null;
+  /** 상품명 */
+  productTitle: string;
+  /** 가격 (원) */
+  price: number;
+  /**
+   * 표시 이미지 URL (저장소 썸네일 우선, 없으면 원본 이미지, 둘 다 없으면 null)
+   * @nullable
+   */
+  imageUrl?: string | null;
+  /**
+   * 이미지가 없을 때 사용할 대체 아이콘
+   * @nullable
+   */
+  fallbackIcon?: PurchasedProductItemResponseFallbackIcon;
+  /** 대표 태그 하나 (기본 태그 우선, ID 오름차순; 없으면 null) */
+  tag?: TagResponse | null;
+  /** 상품 카드 최초 등록 시각 */
+  createdAt: Date;
+}
+
+/**
+ * 구매 완료 상품 목록 응답
+ */
+export interface PurchasedProductListResponse {
+  /** 전체 구매 완료 상품 수 */
+  totalCount: number;
+  /** 현재 페이지 상품 목록 */
+  items: PurchasedProductItemResponse[];
+  /**
+   * 다음 페이지 커서 (없으면 null)
+   * @nullable
+   */
+  nextCursor?: string | null;
+  /** 다음 페이지 존재 여부 */
+  hasNext: boolean;
+}
+
+/**
+ * 구매 완료 상품을 휴지통으로 이동하는 요청
+ */
+export interface DeletePurchasedProductsRequest {
+  /** 휴지통으로 이동할 본인 구매 완료 카드 ID (1개 이상) */
+  productIds: number[];
+}
+
 export type UploadImageBody = {
   /** 업로드할 이미지 파일 (image/jpeg, image/png, image/webp, 최대 5MB) */
   file: Blob | File;
@@ -1370,3 +1455,14 @@ export type DeleteTagParams = {
   /** 특정 상품 카드 편집 화면에서 삭제 시 대상 카드 ID (미지정 시 전역 삭제) */
   cardId?: number;
 };
+
+export type GetPurchasedProductsParams = {
+  /** RECENT | OLDEST | PRICE_ASC | PRICE_DESC (기본 RECENT) */
+  sort?: GetPurchasedProductsSort;
+  /** 직전 응답의 nextCursor */
+  cursor?: string;
+  /** 페이지 크기 1~100 (기본 20) */
+  size?: number;
+};
+
+export type GetPurchasedProductsSort = 'RECENT' | 'OLDEST' | 'PRICE_ASC' | 'PRICE_DESC';
