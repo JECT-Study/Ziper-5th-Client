@@ -55,7 +55,6 @@ const ICON_NAMES: IconName[] = [
   'pencil-fill',
   'eye-fill',
   'eye-slash-fill',
-  'signup-loading',
 ];
 
 function DesignSystemPage() {

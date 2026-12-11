@@ -5,9 +5,10 @@ import * as styles from './home.css';
 type RediscoveryBannerProps = {
   count?: number;
   completed?: number | null;
-  /** 저장한 상품이 하나도 없다. 재발견 대신 상품 등록을 권하고, 누르면 onRegister 를 부른다. */
+  /** 저장한 상품이 하나도 없다. 재발견 대신 상품 등록을 권한다. */
   empty?: boolean;
   onOpen: () => void;
+  /** 재발견할 상품이 없을 때(저장한 상품이 없거나 0개) 누르면 부른다. */
   onRegister: () => void;
 };
 
@@ -24,6 +25,7 @@ export function RediscoveryBanner({
   onOpen,
   onRegister,
 }: RediscoveryBannerProps) {
+  const nothingToRediscover = empty || count === 0;
   const done = !empty && count === 0 && completed;
   const content = (
     <>
@@ -53,7 +55,11 @@ export function RediscoveryBanner({
   );
   return (
     <section className={styles.bannerSection} aria-label={empty ? '상품 등록' : '재발견'}>
-      <button type="button" className={styles.banner} onClick={empty ? onRegister : onOpen}>
+      <button
+        type="button"
+        className={styles.banner}
+        onClick={nothingToRediscover ? onRegister : onOpen}
+      >
         {content}
       </button>
     </section>

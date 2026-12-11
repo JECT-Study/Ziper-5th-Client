@@ -117,7 +117,7 @@ export function MyScreen() {
                 .catch(() => showToast('휴지통을 열지 못했어요.'))
             }
           >
-            삭제된 상품/보드 복구
+            삭제된 상품/복구
           </MenuItem>
         </MenuSection>
 

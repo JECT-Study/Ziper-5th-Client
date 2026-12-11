@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isProductExtractionURL } from '@ziper/product-extraction/link';
+import { LoadingScreen } from '../../components';
 import { usePlatform } from '../../bridge/provider';
 import { ProductSaveScreen, ScreenShell } from './product-save-screen';
 
@@ -15,7 +16,7 @@ export function ConnectedProductSave(props: Props) {
   if (!mode)
     return (
       <ScreenShell onClose={props.onClose}>
-        <p role="status">상품 링크를 확인하는 중이에요.</p>
+        <LoadingScreen message="상품 링크를 확인하는 중이에요" />
       </ScreenShell>
     );
   return (

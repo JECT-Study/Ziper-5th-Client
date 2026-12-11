@@ -16,6 +16,7 @@ import {
   Checkbox,
   ChipFilter,
   Icon,
+  LoadingScreen,
   SegmentedControl,
   TextField,
   Toast,
@@ -159,11 +160,13 @@ export function ProductSaveScreen({
       {loaded.status === 'duplicate' && <p role="alert">{saveErrors.duplicate}</p>}
       {loaded.status === 'auth-required' && <p role="status">{authMessage}</p>}
       {loaded.status === 'loading' && (
-        <p role="status">
-          {formProps.entryMode === 'auto'
-            ? '쇼핑몰에서 상품 정보를 가져오는 중이에요.'
-            : '상품 링크를 확인하는 중이에요.'}
-        </p>
+        <LoadingScreen
+          message={
+            formProps.entryMode === 'auto'
+              ? '상품 정보를 불러오는 중이에요'
+              : '상품 링크를 확인하는 중이에요'
+          }
+        />
       )}
       {loaded.status === 'error' && (
         <>

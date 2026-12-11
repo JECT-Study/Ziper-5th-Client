@@ -21,7 +21,6 @@ import personLine from '../assets/icons/person-line.svg';
 import plusFill from '../assets/icons/plus-fill.svg';
 import plusSmallFill from '../assets/icons/plus-small-fill.svg';
 import plusSmallLine from '../assets/icons/plus-small-line.svg';
-import signupLoading from '../assets/icons/signup-loading.svg';
 import xmarkCircleFill from '../assets/icons/xmark-circle-fill.svg';
 import xmarkLine from '../assets/icons/xmark-line.svg';
 import { cx } from './cx';
@@ -50,7 +49,6 @@ const ICONS = {
   'plus-fill': plusFill,
   'plus-small-fill': plusSmallFill,
   'plus-small-line': plusSmallLine,
-  'signup-loading': signupLoading,
   'xmark-circle-fill': xmarkCircleFill,
   'xmark-line': xmarkLine,
 };
@@ -85,10 +83,32 @@ export function Icon({ name, size = 24, label, className }: IconProps) {
   );
 }
 
+// 작은 크기에서 선이 1px 로 가늘어져 안 보이지 않게 지키는 최소 두께(px).
+const SPINNER_MIN_STROKE = 1.75;
+
+/** 전체 화면·버튼·입력칸이 함께 쓰는 스피너. 색은 부모의 color 를 따라간다. (Figma "spinner" 727:4340) */
 export function Spinner({ size = 24, className }: { size?: number; className?: string }) {
+  // Figma 는 48 크기에 선 3 이다. viewBox 도 48 이라 size 로 나눠 화면 두께를 맞춘다.
+  const strokeWidth = Math.max(3, (SPINNER_MIN_STROKE * 48) / size);
+  const ring = {
+    cx: 24,
+    cy: 24,
+    r: 23.9 - strokeWidth / 2,
+    stroke: 'currentColor',
+    strokeWidth,
+  };
   return (
     <span className={cx(styles.spin, className)} role="status" aria-label="로딩 중">
-      <Icon name="signup-loading" size={size} />
+      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <circle {...ring} opacity={0.1} />
+        <circle
+          {...ring}
+          pathLength={100}
+          strokeDasharray="63 100"
+          strokeLinecap="round"
+          transform="rotate(-90 24 24)"
+        />
+      </svg>
     </span>
   );
 }

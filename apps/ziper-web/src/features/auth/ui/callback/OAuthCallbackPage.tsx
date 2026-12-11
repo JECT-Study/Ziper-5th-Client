@@ -1,7 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
-import { Button } from '../../../../components';
-import { LoadingOverlay } from '../common/LoadingOverlay';
+import { Button, LoadingScreen } from '../../../../components';
 import * as styles from './callback.css';
 import { useOAuthCodeExchange } from './useOAuthCodeExchange';
 
@@ -17,7 +16,7 @@ export function OAuthCallbackPage({ provider }: { provider: string }) {
     if (result.status === 'signedIn') navigate({ to: '/', replace: true });
   }, [result, navigate]);
 
-  if (result.status !== 'failed') return <LoadingOverlay />;
+  if (result.status !== 'failed') return <LoadingScreen message="로그인하는 중이에요" cover />;
 
   return (
     <main className={styles.failed}>

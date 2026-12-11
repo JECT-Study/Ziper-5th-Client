@@ -2,9 +2,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { BridgeError, type Provider } from '@ziper/bridge/contract';
 import tooltipTriangle from '../../../../assets/login/tooltip-triangle.svg';
 import welcomeImage from '../../../../assets/login/welcome.png';
-import { Button, Divider, SocialLoginButton, showToast } from '../../../../components';
+import {
+  Button,
+  Divider,
+  LoadingScreen,
+  SocialLoginButton,
+  showToast,
+} from '../../../../components';
 import { errorMessage } from '@ziper/api/http';
-import { LoadingOverlay } from '../common/LoadingOverlay';
 import * as styles from './login.css';
 import { useSocialLogin } from './useSocialLogin';
 
@@ -80,7 +85,7 @@ export function LoginPage() {
         </p>
       </div>
 
-      {busy && <LoadingOverlay />}
+      {busy && <LoadingScreen message="로그인하는 중이에요" cover />}
     </main>
   );
 }
