@@ -105,7 +105,8 @@ test('mock email login gates product APIs, rotates refresh cookies and supports 
   });
   const list = await call('/api/v1/products/purchased?sort=RECENT', 'GET', signedIn);
   assert.equal(list.status, 200);
-  assert.equal(ids(await list.json())[0], 7);
+  assert.ok(ids(await list.json()).includes(11));
+  assert.equal((await (await getProduct(second.token)).json()).boards.length, 0);
   const logout = await call(`${auth}/logout`, 'POST', { ...cookieMode, Cookie: second.cookie });
   assert.equal(logout.status, 204);
   assert.match(logout.headers.get('set-cookie'), /Max-Age=0/);
@@ -139,7 +140,7 @@ test('a purchase that expires an email session stays uncommitted until an explic
 
 // This exercises fixture behavior over HTTP, never the deployed storage or queue.
 test(
-  'JEC-79: purchase keeps membership, excludes rediscovery, and lists each card once',
+  'JEC-79: purchase removes membership, excludes rediscovery, and lists each card once',
   { timeout: 10_000 },
   async (t) => {
     const request = await fixture(t);
@@ -149,8 +150,10 @@ test(
       status: 'PURCHASED',
       affectedBoardCount: 2,
     });
-    assert.deepEqual(await request(`${detail(7)}/purchase`, 409, 'POST'), {
-      code: 'ALREADY_PURCHASED',
+    assert.deepEqual(await request(`${detail(7)}/purchase`, 200, 'POST'), {
+      cardId: 7,
+      status: 'PURCHASED',
+      affectedBoardCount: 0,
     });
     for (const boardId of [1, 2]) assert.ok(!ids(await request(board(boardId))).includes(7));
     const summary = await request('/api/v1/boards');
@@ -159,25 +162,24 @@ test(
       [2, 1],
     );
     assert.equal(summary.purchasedSummary.productCount, 3);
-    assert.deepEqual(
-      (await request(detail(7))).boards.map(({ boardId }) => boardId),
-      [1, 2],
-    );
+    assert.deepEqual((await request(detail(7))).boards, []);
 
     const future = encodeURIComponent(new Date(Date.now() + 15 * 86_400_000).toISOString());
     const state = await request(`/_state?at=${future}`);
     assert.deepEqual(state.eligibleCardIds, [8, 9]);
 
     const sorts = {
-      RECENT: [7, 11, 10],
-      OLDEST: [10, 11, 7],
+      RECENT: [11, 10, 7],
+      OLDEST: [7, 10, 11],
       PRICE_ASC: [7, 10, 11],
-      PRICE_DESC: [10, 7, 11],
+      PRICE_DESC: [11, 10, 7],
     };
     for (const [sort, expected] of Object.entries(sorts)) {
       const path = `/api/v1/products/purchased?size=20&sort=${sort}`;
       const first = await request(path);
-      assert.ok(first.nextCursor);
+      assert.ok(first.hasNext && first.nextCursor);
+      assert.equal(first.totalCount, 3);
+      assert.equal(first.items[0].tag.title, '가을');
       const next = await request(`${path}&cursor=${encodeURIComponent(first.nextCursor)}`);
       assert.equal(next.nextCursor, null);
       assert.deepEqual([...ids(first), ...ids(next)], expected);
@@ -269,15 +271,14 @@ test('distinguishes an unclassified visit 404 from a deleted product', async (t)
   assert.deepEqual(await request(detail(8), 404), { code: 'PRODUCT_CARD_NOT_FOUND' });
 });
 
-test('detail and original visits change date ordering but not price ordering', async (t) => {
+test('detail and original visits leave purchase ordering stable', async (t) => {
   const request = await fixture(t);
   const list = async (sort) => ids(await request(`/api/v1/products/purchased?sort=${sort}`));
   assert.deepEqual(await list('OLDEST'), [10, 11]);
   await request(detail(10));
-  assert.deepEqual(await list('RECENT'), [10, 11]);
-  assert.deepEqual(await list('OLDEST'), [11, 10]);
   await request(`${detail(11)}/open-original`, 200, 'POST');
   assert.deepEqual(await list('RECENT'), [11, 10]);
   assert.deepEqual(await list('OLDEST'), [10, 11]);
-  for (const sort of ['PRICE_ASC', 'PRICE_DESC']) assert.deepEqual(await list(sort), [10, 11]);
+  assert.deepEqual(await list('PRICE_ASC'), [10, 11]);
+  assert.deepEqual(await list('PRICE_DESC'), [11, 10]);
 });

@@ -65,7 +65,10 @@ function mockApi({
   return calls;
 }
 
-async function mount(product?: ProductPreview) {
+async function mount(
+  product?: ProductPreview,
+  onOpenBoard: (boardId: number) => Promise<void> = async () => {},
+) {
   const extract = product ? vi.fn().mockResolvedValue({ url, ...product }) : null;
   root = createRoot(container);
   await act(() =>
@@ -75,6 +78,7 @@ async function mount(product?: ProductPreview) {
           url={url}
           extract={extract}
           onClose={() => {}}
+          onOpenBoard={onOpenBoard}
           initialDraft={{ name: '니트', memo: '', image: null, tags: [], boardIds: [] }}
         />,
       ),
@@ -136,7 +140,12 @@ it.each(['ready', 'pending'])('does not start a manual lookup on pagehide: %s', 
   const show = async (status: RuntimeStatus) => {
     bridge.status = status;
     await act(() =>
-      root!.render(withQuery(<ConnectedProductSave url={url} onClose={() => {}} />, client)),
+      root!.render(
+        withQuery(
+          <ConnectedProductSave url={url} onClose={() => {}} onOpenBoard={async () => {}} />,
+          client,
+        ),
+      ),
     );
     await settle();
   };
@@ -459,4 +468,31 @@ it('reuses the uploaded photo when a rejected save is sent again', async () => {
   await sendForm();
   expect(saves).toMatchObject([{ imageFileId: 9 }, { imageFileId: 9 }]);
   expect(uploads).toHaveBeenCalledOnce();
+});
+
+it('opens the first selected board and retries only navigation if opening fails', async () => {
+  const calls = mockApi({
+    boards: [() => boardList(board(1, '기본 보드'), board(2, '가을 코디'))],
+  });
+  const onOpen = vi
+    .fn<(boardId: number) => Promise<void>>()
+    .mockRejectedValueOnce(new Error('Navigation failed'))
+    .mockResolvedValueOnce(undefined);
+  await mount(undefined, onOpen);
+  await act(() => {
+    button('상의').click();
+    button('봄').click();
+  });
+  await type(priceInput(), '10000');
+  const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  await act(() => {
+    boxes[1].click();
+    boxes[0].click();
+  });
+  await sendForm();
+  await vi.waitFor(() => expect(onOpen).toHaveBeenCalledExactlyOnceWith(2));
+  expect(calls.saves).toEqual([expect.objectContaining({ boardIds: [2, 1] })]);
+  await act(async () => button('보드 열기').click());
+  expect(onOpen.mock.calls).toEqual([[2], [2]]);
+  expect(calls.saves).toHaveLength(1);
 });

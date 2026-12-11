@@ -1,0 +1,40 @@
+# Reset the local fixture before running.
+appId: com.ject.ziper
+---
+- runFlow: ../subflows/start-dev-client.yaml
+- extendedWaitUntil:
+    visible: 내 보드
+    timeout: 90000
+- runFlow:
+    file: ../subflows/open-link.yaml
+    env:
+      LINK: ziper://products/new
+- extendedWaitUntil:
+    visible: 상품 링크
+    timeout: 15000
+- tapOn: 상품 링크
+- inputText: https://example.com/products/123
+- hideKeyboard
+- tapOn: 상품 정보 입력하기
+- extendedWaitUntil:
+    visible: 상품명
+    timeout: 15000
+- tapOn: 상품명
+- inputText: QA saved product
+- tapOn: 가격
+- inputText: '12345'
+- hideKeyboard
+- tapOn: 상의
+- scrollUntilVisible:
+    element:
+      text: '^가을 코디(\s*1개)?$'
+    direction: DOWN
+- tapOn: 봄
+- tapOn: '^가을 코디(\s*1개)?$'
+- tapOn: '^기본 보드(\s*3개)?$'
+- tapOn: 보드에 저장하기
+- extendedWaitUntil:
+    visible: QA saved product
+    timeout: 10000
+- assertVisible: ^가을 코디$
+- assertNotVisible: 상품 상세 보기

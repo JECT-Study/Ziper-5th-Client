@@ -38,9 +38,9 @@ function Incoming() {
         key={share.id}
         url={share.url}
         onClose={close}
-        onViewProduct={async (cardId) => {
+        onOpenBoard={async (boardId) => {
           if (!(await dismiss())) throw new BridgeError('PERMISSION_DENIED');
-          await platform.navigation.replace('/products/' + cardId);
+          await platform.navigation.replace(`/boards/${boardId}?saved=1`);
         }}
       />
     );

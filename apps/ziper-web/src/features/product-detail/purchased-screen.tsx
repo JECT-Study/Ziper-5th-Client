@@ -12,7 +12,7 @@ import {
 } from '../../components';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { productRejection } from './product-errors';
-import type { PurchasedProduct } from './purchases';
+import type { PurchasedProductItemResponse as PurchasedProduct } from '@ziper/api/schemas';
 import { error as errorStyle, purchasedPage, purchasedScroll } from './product-detail.css';
 import type { ProductSort } from './product-sort';
 import { PurchasedListError, PurchasedProducts } from './purchased-products';
@@ -41,7 +41,6 @@ export function PurchasedScreen({
   const opening = useRef<AbortController | null>(null);
   const navigating = useRef(false);
   const [backFailed, setBackFailed] = useState(false);
-  const [visitRevision, setVisitRevision] = useState(0);
   const [missingCards, setMissingCards] = useState<ReadonlySet<number>>(() => new Set());
   const [accessError, setAccessError] = useState<AccessError | null>(null);
   const accessNotice = useRef<HTMLDivElement>(null);
@@ -62,23 +61,19 @@ export function PurchasedScreen({
   const ready = !accessError && !entryError && (status === 'native' || status === 'web');
 
   async function openOriginal(product: PurchasedProduct) {
-    if (!ready || navigating.current || opening.current || product.link.status === 'REMOVED')
-      return;
+    if (!ready || navigating.current || opening.current) return;
     const operation = new AbortController();
     opening.current = operation;
     let opened = false;
-    let mayHaveRecorded = false;
     try {
       await platform.external.open(product.productUrl);
       opened = true;
       if (operation.signal.aborted) return;
-      mayHaveRecorded = true;
       await openOriginalUrl(product.cardId, { signal: operation.signal });
     } catch (error) {
       if (operation.signal.aborted) return;
       const code = opened ? productRejection(error)?.code : undefined;
       if (code) {
-        mayHaveRecorded = false;
         if (code === 'auth-required') {
           restrictAccess(code);
           return;
@@ -101,10 +96,6 @@ export function PurchasedScreen({
             : '원본 쇼핑몰을 열지 못했어요.',
       );
     } finally {
-      // A visit can change updated_at even if the response is lost.
-      if (mayHaveRecorded && !operation.signal.aborted) {
-        setVisitRevision((revision) => revision + 1);
-      }
       opening.current = null;
     }
   }
@@ -161,7 +152,6 @@ export function PurchasedScreen({
         ) : (
           <PurchasedProducts
             missingCards={missingCards}
-            visitRevision={visitRevision}
             onAccessDenied={restrictAccess}
             sort={sort}
             onSortChange={(next) => {

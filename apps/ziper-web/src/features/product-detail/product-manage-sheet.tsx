@@ -6,14 +6,13 @@ export type ProductAction = 'edit' | 'purchase' | 'delete';
 export function ProductManageSheet({
   open,
   canPurchase,
-  canDelete = false,
+  canDelete,
   onSelect,
   onClose,
 }: {
   open: boolean;
   canPurchase: boolean;
-  /** 휴지통으로 보내는 "삭제" 항목. 보드 상세의 상품 카드 ... 에서 켠다. */
-  canDelete?: boolean;
+  canDelete: boolean;
   onSelect: (action: ProductAction) => void;
   onClose: () => void;
 }) {
@@ -32,11 +31,6 @@ export function ProductManageSheet({
       }
     >
       <div className={styles.menuActions}>
-        {canPurchase && (
-          <button type="button" className={styles.menuAction} onClick={() => onSelect('purchase')}>
-            구매 완료
-          </button>
-        )}
         <button type="button" className={styles.menuAction} onClick={() => onSelect('edit')}>
           상품 수정
         </button>
@@ -47,6 +41,11 @@ export function ProductManageSheet({
             onClick={() => onSelect('delete')}
           >
             삭제
+          </button>
+        )}
+        {canPurchase && (
+          <button type="button" className={styles.menuAction} onClick={() => onSelect('purchase')}>
+            구매 완료
           </button>
         )}
       </div>

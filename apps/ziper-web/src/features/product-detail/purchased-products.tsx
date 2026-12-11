@@ -1,4 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useGetPurchasedProductsInfinite } from '@ziper/api';
+import type { PurchasedProductItemResponse as PurchasedProduct } from '@ziper/api/schemas';
 import { ApiError } from '@ziper/api/http';
 import {
   useEffect,
@@ -13,11 +14,6 @@ import { ProductCard, ProductCardSkeleton } from '../board/product-card';
 import type { ProductSort } from './product-sort';
 import { ProductSortChips } from './product-sort-chips';
 import { readErrorCode } from './product-errors';
-import {
-  getPurchasedProducts,
-  getPurchasedProductsQueryKey,
-  type PurchasedProduct,
-} from './purchases';
 import { useProductPageFocus } from './use-product-page-focus';
 import * as boardStyles from '../board/board-detail.css';
 
@@ -33,27 +29,17 @@ type Props = {
 export function PurchasedProducts({
   sort,
   onSortChange,
-  visitRevision = 0,
   ...props
 }: Props & {
   sort?: ProductSort;
   onSortChange?: (sort: ProductSort) => void;
-  visitRevision?: number;
 }) {
   const [previewSort, setPreviewSort] = useState<ProductSort>('RECENT');
   const selected = sort ?? previewSort;
   return (
     <>
       <ProductSortChips sort={selected} onChange={onSortChange ?? setPreviewSort} />
-      <PurchasedGrid
-        key={selected}
-        sort={selected}
-        revision={
-          (props.missingCards?.size ?? 0) +
-          (selected === 'RECENT' || selected === 'OLDEST' ? visitRevision : 0)
-        }
-        {...props}
-      />
+      <PurchasedGrid key={selected} sort={selected} {...props} />
     </>
   );
 }
@@ -64,19 +50,21 @@ function PurchasedGrid({
   onOpen,
   onOpenOriginal,
   onAccessDenied,
-  revision,
-}: Props & { sort: ProductSort; revision: number }) {
-  const query = useInfiniteQuery({
-    queryKey: getPurchasedProductsQueryKey(sort),
-    queryFn: ({ pageParam, signal }) => getPurchasedProducts(sort, pageParam, signal),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: ({ data }) => data.nextCursor ?? undefined,
-    staleTime: 0,
-  });
+}: Props & { sort: ProductSort }) {
+  const query = useGetPurchasedProductsInfinite(
+    { sort, size: 20 },
+    {
+      query: {
+        initialPageParam: undefined,
+        getNextPageParam: ({ data }) => (data.hasNext ? (data.nextCursor ?? undefined) : undefined),
+        staleTime: 0,
+      },
+    },
+  );
+  const revision = missingCards?.size ?? 0;
   const firstRevision = useRef(revision);
   const { refetch } = query;
   useEffect(() => {
-    // 방문 기록·삭제가 정렬을 바꿀 수 있어 처음부터 다시 받는다.
     if (revision !== firstRevision.current) void refetch();
   }, [revision, refetch]);
   const waiting = query.isFetching;
@@ -133,8 +121,7 @@ function PurchasedGrid({
                 key={product.cardId}
                 product={{
                   ...product,
-                  tags: product.tags.map(({ title }) => title),
-                  linkStatus: product.link.status,
+                  tags: product.tag ? [product.tag.title] : [],
                 }}
                 purchased
                 onOpen={onOpen ? () => onOpen(product) : undefined}

@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, ChipFilter, HeaderSub, showToast } from '../../components';
 import { cx } from '../../components/cx';
-import { purchasesEnabled } from '../product-detail/purchases';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { BoardCard, BoardCardSkeleton } from './board-card';
 import { useBoardManage } from './use-board-manage';
@@ -90,11 +89,8 @@ export function BoardsScreen() {
                 name="구매 완료"
                 productCount={purchased.productCount}
                 previewImages={purchased.previewImages}
-                // TODO: 구매 완료 목록 API(JEC-79)가 배포되면 purchasesEnabled 를 켠다.
                 onOpen={() =>
-                  purchasesEnabled
-                    ? void navigate({ to: '/boards/purchased', search: { sort: undefined } })
-                    : showToast('구매 완료 목록은 준비 중이에요')
+                  void navigate({ to: '/boards/purchased', search: { sort: undefined } })
                 }
                 onMore={() => showToast('구매 완료 목록은 수정하거나 삭제할 수 없어요')}
               />

@@ -14,6 +14,8 @@ const operationIds = {
   permanentlyDeleteProducts: 'deleteTrashProducts',
   restoreProduct: 'restoreTrashProduct',
   withdraw: 'withdrawUser',
+  purchase: 'purchaseProduct',
+  getPurchased: 'getPurchasedProducts',
 };
 
 // 스펙은 모두 200 으로 적는다.
@@ -52,6 +54,7 @@ const required = {
 
 const parameters = {
   getBoardProducts: { sort: { enum: ['RECENT', 'OLDEST', 'PRICE_ASC', 'PRICE_DESC'] } },
+  getPurchasedProducts: { sort: { enum: ['RECENT', 'OLDEST', 'PRICE_ASC', 'PRICE_DESC'] } },
   loginWithOAuth: { provider: { enum: ['apple', 'naver', 'kakao'] } },
   loginWithOAuthCode: { provider: { enum: ['apple', 'naver', 'kakao'] } },
   checkNicknameAvailability: { nickname: { required: true } },
@@ -70,6 +73,12 @@ function withEnum(schema, values) {
 export default (spec) => {
   spec.info = { ...spec.info, title: 'Ziper API' };
   const schemas = spec.components?.schemas ?? {};
+  // Springdoc puts the null type next to $ref, which would reject non-null tags.
+  const { $ref: tagRef, description } = schemas.PurchasedProductItemResponse.properties.tag;
+  schemas.PurchasedProductItemResponse.properties.tag = {
+    description,
+    anyOf: [{ $ref: tagRef }, { type: 'null' }],
+  };
 
   for (const [name, fields] of Object.entries(enums)) {
     for (const [field, values] of Object.entries(fields)) {

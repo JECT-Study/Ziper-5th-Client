@@ -1,0 +1,44 @@
+# Reset the local fixture before running.
+appId: com.ject.ziper
+---
+- runFlow: ../subflows/start-dev-client.yaml
+- extendedWaitUntil:
+    visible: 내 보드
+    timeout: 90000
+- runFlow:
+    file: ../subflows/open-link.yaml
+    env:
+      LINK: ziper://boards/1
+- extendedWaitUntil:
+    visible: 린넨 블라우스
+    timeout: 15000
+- tapOn: 오래된 순
+- tapOn: 린넨 블라우스
+- tapOn: 상품 관리
+- extendedWaitUntil:
+    visible: 상품 수정
+    timeout: 10000
+- assertVisible: ^삭제$
+- assertVisible: ^구매 완료$
+- tapOn: ^삭제$
+- tapOn: 삭제하기
+- extendedWaitUntil:
+    visible: ^기본 보드$
+    timeout: 10000
+- assertNotVisible: 린넨 블라우스
+- tapOn: 오버핏 울 블렌드 니트 가디건 상품 관리
+- tapOn: ^구매 완료$
+- extendedWaitUntil:
+    visible: 구매 완료 목록으로 이동할까요\?
+    timeout: 10000
+- tapOn: 이동하기
+- extendedWaitUntil:
+    visible: 구매 완료 목록
+    timeout: 10000
+- tapOn: 오래된 순
+- assertVisible: 오버핏 울 블렌드 니트 가디건
+- tapOn: 뒤로 가기
+- extendedWaitUntil:
+    visible: 기본 보드
+    timeout: 10000
+- assertNotVisible: 오버핏 울 블렌드 니트 가디건

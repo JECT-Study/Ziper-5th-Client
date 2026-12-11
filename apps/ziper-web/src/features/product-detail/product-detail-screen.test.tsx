@@ -21,14 +21,6 @@ import {
 } from './test-api';
 import { deferred } from '../../../../../packages/bridge/test/deferred';
 
-const flags = vi.hoisted(() => ({ purchases: true }));
-vi.mock('./purchases', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./purchases')>()),
-  get purchasesEnabled() {
-    return flags.purchases;
-  },
-}));
-
 vi.mock('../../components', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components')>()),
   showToast: vi.fn((message: string) => ({ id: 1, message })),
@@ -36,7 +28,6 @@ vi.mock('../../components', async (importOriginal) => ({
 
 const mounted: { root: Root; container: HTMLDivElement }[] = [];
 beforeEach(() => {
-  flags.purchases = true;
   startSession('token');
   vi.mocked(showToast).mockClear();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -251,18 +242,58 @@ it.each(['auth-required', 'forbidden'] as const)(
   },
 );
 
-it('offers no purchase actions while the purchase API is unavailable', async () => {
-  flags.purchases = false;
-  const api = createPreviewApi('normal');
-  const browser = await mount(api);
-  await click(browser.container, '상품 관리');
-  expect(browser.container.querySelector('dialog')?.textContent).not.toContain('구매 완료');
+it('offers the same actions as the board, with purchase hidden after purchase', async () => {
+  const planned = await mount();
+  await click(planned.container, '상품 관리');
+  const actions = [...planned.container.querySelector('dialog')!.querySelectorAll('button')];
+  expect(actions.map((action) => action.textContent)).toEqual([
+    '상품 수정',
+    '삭제',
+    '구매 완료',
+    '닫기',
+  ]);
 
-  api.get = async () => ({ ...sampleProduct, status: 'PURCHASED' });
-  const { container } = await mount(api, { openPurchased: undefined });
-  expect(container.textContent).toContain('구매 완료한 상품이에요');
-  expect(container.textContent).not.toContain('구매 완료 목록 보기');
+  const { container } = await mount(createPreviewApi('purchased'));
+  await click(container, '상품 관리');
+  expect(container.querySelector('dialog')?.textContent).not.toContain('구매 완료');
+  expect(container.querySelector('dialog')?.textContent).toContain('삭제');
 });
+
+it('moves the product to trash once and leaves detail after confirmation', async () => {
+  const api = createPreviewApi('normal');
+  api.remove = vi.fn(async () => {});
+  const onBack = vi.fn(async () => {});
+  const { container } = await mount(api, { onBack });
+  await click(container, '상품 관리');
+  await click(container, '삭제');
+  expect(api.remove).not.toHaveBeenCalled();
+  await click(container, '삭제하기');
+  await vi.waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+  expect(api.remove).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it('checks a lost delete response before repeating a mutation', async () => {
+  const api = createPreviewApi('normal');
+  api.remove = vi.fn(async () => {
+    api.get = async () => {
+      throw new Rejection('not-found');
+    };
+    throw new ApiError(503);
+  });
+  const onBack = vi.fn(async () => {});
+  const { container } = await mount(api, { onBack });
+  await click(container, '상품 관리');
+  await click(container, '삭제');
+  await click(container, '삭제하기');
+  await vi.waitFor(() => expect(container.textContent).toContain('현재 상태 확인'));
+  expect(container.querySelector('[role="alertdialog"]')?.textContent).toContain(
+    '삭제 결과를 확인할 수 없어요',
+  );
+  await click(container, '현재 상태 확인');
+  await vi.waitFor(() => expect(onBack).toHaveBeenCalledOnce());
+  expect(api.remove).toHaveBeenCalledTimes(1);
+});
+
 it.each(['forbidden', 'not-found', 'failed'] as const)(
   'shows a feature-specific %s load error',
   async (code) => {

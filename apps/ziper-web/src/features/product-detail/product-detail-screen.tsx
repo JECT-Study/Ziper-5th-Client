@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetProductCardDetailQueryKey,
   openOriginalUrl,
+  usePurchaseProduct,
   useGetProductCardDetail,
 } from '@ziper/api';
 import type { ProductCardDetailResponse } from '@ziper/api/schemas';
@@ -14,7 +15,7 @@ import { ProductImage } from './product-image';
 import { ProductEditForm, type EditRecovery } from './product-edit-form';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { productRejection, readErrorCode, type ProductErrorCode } from './product-errors';
-import { purchaseProduct, purchasesEnabled } from './purchases';
+import { ProductDeleteDialog, useProductDeletion } from './product-delete-dialog';
 import { useLinkStatusCheck, type CheckProductStatus } from './use-link-status-check';
 import * as styles from './product-detail.css';
 
@@ -39,6 +40,7 @@ export function ProductDetailScreen({
   onBack,
   openPurchased,
   fromPurchasedList = false,
+  confirmPurchase = false,
   openExternal,
   platformReady = true,
   checkStatus = null,
@@ -47,11 +49,14 @@ export function ProductDetailScreen({
   onBack?: () => void | Promise<unknown>;
   openPurchased?: (replace: boolean) => Promise<unknown>;
   fromPurchasedList?: boolean;
+  confirmPurchase?: boolean;
   openExternal: (url: string) => Promise<void>;
   platformReady?: boolean;
   checkStatus?: CheckProductStatus | null;
 }) {
-  const [view, setView] = useState<'detail' | 'menu' | 'edit' | 'confirm'>('detail');
+  const [view, setView] = useState<'detail' | 'menu' | 'edit' | 'confirm' | 'delete'>(
+    confirmPurchase ? 'confirm' : 'detail',
+  );
   const [pending, setPending] = useState<
     'purchase' | 'original' | 'edit' | 'purchased-list' | null
   >(null);
@@ -123,7 +128,9 @@ export function ProductDetailScreen({
   useEffect(() => {
     if (authReadFailed) showToast(loadErrors['auth-required']);
   }, [authReadFailed]);
-  const canPurchase = purchasesEnabled && product?.status === 'PLANNED';
+  const canPurchase = product?.status === 'PLANNED';
+  const { mutateAsync: purchaseProduct } = usePurchaseProduct();
+  const deletion = useProductDeletion();
   const removed = product?.link.status === 'REMOVED';
   useLinkStatusCheck(product, checkStatus, (link) => {
     updateProduct((current) => ({ ...current, link }));
@@ -153,6 +160,7 @@ export function ProductDetailScreen({
 
   function selectAction(action: ProductAction) {
     if (action === 'edit') setView('edit');
+    if (action === 'delete') setView('delete');
     if (action === 'purchase' && canPurchase) setView('confirm');
   }
 
@@ -161,13 +169,13 @@ export function ProductDetailScreen({
     focusAfterConfirmation.current = event.detail === 0;
     purchaseAttempted.current = true;
     try {
-      const result = await purchaseProduct(product.cardId).then(
+      const result = await purchaseProduct({ cardId: product.cardId }).then(
         ({ data }) => ({ done: data.cardId === product.cardId && data.status === 'PURCHASED' }),
         (error: unknown) => ({ done: false, rejection: productRejection(error) }),
       );
       if (!alive.current) return;
       if (result.done) {
-        updateProduct((current) => ({ ...current, status: 'PURCHASED' }));
+        updateProduct((current) => ({ ...current, status: 'PURCHASED', boards: [] }));
         invalidateOthers();
         // Drop the confirmation entry first so Back from the list cannot reopen it.
         const atDetail = await discardLayer();
@@ -190,7 +198,7 @@ export function ProductDetailScreen({
         if (reason === 'auth-required') showToast('로그인이 만료되어 구매 상태를 바꿀 수 없어요.');
         return;
       }
-      // JEC-79 also allows 400 for an already deleted card. Confirm the current state first.
+      // Check the current state after a rejected or unconfirmed purchase.
       setUncertain(true);
       setError(
         !reason
@@ -288,7 +296,7 @@ export function ProductDetailScreen({
   }
 
   function closeLayer() {
-    if (busy.current) return;
+    if (busy.current || deletion.deleting) return;
     if (view === 'edit') {
       const recovery = editRecovery.current;
       editRecovery.current = null;
@@ -299,11 +307,15 @@ export function ProductDetailScreen({
     setView('detail');
   }
 
-  const hasLayer = view !== 'detail';
+  const hasLayer = view === 'confirm' ? canPurchase || pending === 'purchase' : view !== 'detail';
   const discardLayer = useBackLayer(hasLayer, closeLayer);
 
   async function goBack() {
     if (hasLayer) return closeLayer();
+    await leaveDetail();
+  }
+
+  async function leaveDetail() {
     // Leaving detail can interrupt a visit, but not an edit or status change.
     if (!onBack || leaving.current || (busy.current && !openingOriginal.current)) return;
     leaving.current = true;
@@ -457,6 +469,7 @@ export function ProductDetailScreen({
       <ProductManageSheet
         open={view === 'menu'}
         canPurchase={canPurchase}
+        canDelete={Boolean(product)}
         onSelect={selectAction}
         onClose={closeLayer}
       />
@@ -487,8 +500,23 @@ export function ProductDetailScreen({
           />
         )}
       </AnimatePresence>
+      <ProductDeleteDialog
+        open={view === 'delete'}
+        deleting={deletion.deleting}
+        unconfirmed={deletion.unconfirmed.has(id)}
+        message={deletion.message?.text}
+        onClose={closeLayer}
+        onConfirm={() =>
+          void deletion.remove(id, async () => {
+            const atDetail = await discardLayer();
+            setView('detail');
+            if (atDetail) await leaveDetail();
+            else setError('상품을 삭제했어요. 뒤로 가기를 눌러 주세요.');
+          })
+        }
+      />
       <Modal
-        open={view === 'confirm'}
+        open={view === 'confirm' && canPurchase}
         title="구매 완료 목록으로 이동할까요?"
         onClose={closeLayer}
         actions={

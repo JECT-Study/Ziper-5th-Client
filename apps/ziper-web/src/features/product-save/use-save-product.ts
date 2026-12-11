@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createProductCard,
   getGetBoardsQueryKey,
+  getGetBoardProductsInfiniteQueryKey,
   getGetHomeSummaryQueryKey,
   uploadImage,
 } from '@ziper/api';
@@ -32,7 +33,7 @@ export type ProductSaveInput = {
  * - unknown: 응답 유실·5xx 등으로 이미 저장됐을 수 있어 같은 화면에서 다시 보내지 않는다.
  */
 export type ProductSaveResult =
-  | { status: 'done'; cardId: number }
+  | { status: 'done'; boardId: number }
   | { status: 'rejected'; reason: 'duplicate' | 'auth-required' | 'failed' }
   | { status: 'unknown' };
 
@@ -55,7 +56,7 @@ async function save(
     }
   }
   try {
-    const { data } = await createProductCard({
+    await createProductCard({
       productUrl: input.url,
       sharedUrl: input.sharedUrl,
       shop: input.shop || null,
@@ -69,7 +70,7 @@ async function save(
       imageFileId,
       fallbackIcon: image.kind === 'template' ? image.id : null,
     });
-    return { status: 'done', cardId: data.cardId };
+    return { status: 'done', boardId: input.boardIds[0] };
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401) return { status: 'rejected', reason: 'auth-required' };
@@ -88,8 +89,13 @@ export function useSaveProduct() {
   const [uploaded] = useState(() => new WeakMap<File, number>());
   return useMutation({
     mutationFn: (input: ProductSaveInput) => save(input, uploaded),
-    onSuccess: (result) => {
+    onSuccess: (result, { boardIds }) => {
       if (result.status === 'done') {
+        for (const boardId of boardIds) {
+          void queryClient.invalidateQueries({
+            queryKey: getGetBoardProductsInfiniteQueryKey(boardId),
+          });
+        }
         void queryClient.invalidateQueries({ queryKey: getGetBoardsQueryKey() });
         void queryClient.invalidateQueries({ queryKey: getGetHomeSummaryQueryKey() });
       }

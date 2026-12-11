@@ -4,7 +4,7 @@ import { LoadingScreen } from '../../components';
 import { usePlatform } from '../../bridge/provider';
 import { ProductSaveScreen, ScreenShell } from './product-save-screen';
 
-type Props = Pick<Parameters<typeof ProductSaveScreen>[0], 'url' | 'onClose' | 'onViewProduct'>;
+type Props = Pick<Parameters<typeof ProductSaveScreen>[0], 'url' | 'onClose' | 'onOpenBoard'>;
 
 export function ConnectedProductSave(props: Props) {
   const { platform, status } = usePlatform();

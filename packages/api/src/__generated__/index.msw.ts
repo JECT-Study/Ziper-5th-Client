@@ -18,6 +18,7 @@ import type {
   CreateProductCardRequest,
   CreateProductCardResponse,
   CreateTagRequest,
+  DeletePurchasedProductsRequest,
   EmailCodeRequest,
   EmailLoginRequest,
   EmailSignupRequest,
@@ -40,6 +41,8 @@ import type {
   ProductLinkStatusResponse,
   ProductUrlCheckRequest,
   ProductUrlCheckResponse,
+  PurchaseProductResponse,
+  PurchasedProductListResponse,
   RediscoveryActionRequest,
   RediscoveryActionResponse,
   RediscoveryCardListResponse,
@@ -901,6 +904,51 @@ export const getChangeNicknameResponseMock = (
   overrideResponse: Partial<Extract<UpdateNicknameResponse, object>> = {},
 ): UpdateNicknameResponse => ({
   nickname: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
+
+export const getPurchaseProductResponseMock = (
+  overrideResponse: Partial<Extract<PurchaseProductResponse, object>> = {},
+): PurchaseProductResponse => ({
+  cardId: faker.number.int(),
+  status: faker.helpers.arrayElement(['PLANNED', 'PURCHASED'] as const),
+  affectedBoardCount: faker.number.int(),
+  ...overrideResponse,
+});
+
+export const getGetPurchasedProductsResponseMock = (
+  overrideResponse: Partial<Extract<PurchasedProductListResponse, object>> = {},
+): PurchasedProductListResponse => ({
+  totalCount: faker.number.int(),
+  items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    cardId: faker.number.int(),
+    productUrl: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    shop: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    productTitle: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    price: faker.number.int(),
+    imageUrl: faker.helpers.arrayElement([
+      faker.string.alpha({ length: { min: 10, max: 20 } }),
+      null,
+    ]),
+    fallbackIcon: faker.helpers.arrayElement([
+      faker.helpers.arrayElement(['TOP', 'PANTS', 'SKIRT', 'ACCESSORY', 'BEAUTY'] as const),
+      null,
+    ]),
+    tag: faker.helpers.arrayElement([
+      {
+        tagId: faker.number.int(),
+        title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        isDefault: faker.datatype.boolean(),
+      },
+      null,
+    ]),
+    createdAt: new Date(faker.date.past().toISOString().slice(0, 19) + 'Z'),
+  })),
+  nextCursor: faker.helpers.arrayElement([
+    faker.string.alpha({ length: { min: 10, max: 20 } }),
+    null,
+  ]),
+  hasNext: faker.datatype.boolean(),
   ...overrideResponse,
 });
 
@@ -1908,6 +1956,77 @@ export const getChangePasswordMockHandler = (
     options,
   );
 };
+
+export const getPurchaseProductMockHandler = (
+  overrideResponse?:
+    | PurchaseProductResponse
+    | ((
+        info: Parameters<HttpResponseResolver<{ cardId: string }>>[0],
+      ) => Promise<PurchaseProductResponse> | PurchaseProductResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ cardId: string }>(
+    '*/api/v1/products/:cardId/purchase',
+    async (info: Parameters<HttpResponseResolver<{ cardId: string }>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getPurchaseProductResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getGetPurchasedProductsMockHandler = (
+  overrideResponse?:
+    | PurchasedProductListResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<PurchasedProductListResponse> | PurchasedProductListResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    '*/api/v1/products/purchased',
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === 'function'
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetPurchasedProductsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeletePurchasedMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, DeletePurchasedProductsRequest>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<PathParams, DeletePurchasedProductsRequest>(
+    '*/api/v1/products/purchased',
+    async (
+      info: Parameters<HttpResponseResolver<PathParams, DeletePurchasedProductsRequest>>[0],
+    ) => {
+      if (typeof overrideResponse === 'function') {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getZiperAPIMock = () => [
   getListTagsMockHandler(),
   getCreateTagMockHandler(),
@@ -1952,4 +2071,7 @@ export const getZiperAPIMock = () => [
   getWithdrawUserMockHandler(),
   getChangeNicknameMockHandler(),
   getChangePasswordMockHandler(),
+  getPurchaseProductMockHandler(),
+  getGetPurchasedProductsMockHandler(),
+  getDeletePurchasedMockHandler(),
 ];
