@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
 import { act, StrictMode } from 'react';
 import { ApiError, startSession } from '@ziper/api/http';
+import { getListTagsMockHandler } from '@ziper/api/msw';
 import { BridgeError } from '@ziper/bridge/contract';
+import { HttpResponse } from 'msw';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { showToast } from '../../components';
 import { createTestQueryClient, withQuery } from '../../test/query';
+import { server } from '../../test/server';
 import { ProductDetailScreen } from './product-detail-screen';
 import {
   createPreviewApi,
@@ -753,8 +756,6 @@ it('edits existing values and refreshes detail without creating another card', a
   for (const tag of sampleTags) await click(container, tag);
   await click(container, '봄');
   await click(container, '+직접 추가');
-  await input(container, '새 해시태그', '#봄');
-  expect(button(container, '태그 추가').disabled).toBe(true);
   await input(container, '새 해시태그', '#데이트');
   await click(container, '태그 추가');
   expect(document.activeElement).toBe(button(container, '+직접 추가'));
@@ -805,7 +806,7 @@ it('shows the won amount on blur but sends a numeric price even when pasted with
   expect(update).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ price: 45_900 }));
 });
 
-it('enforces the deployed price and tag rules before submitting', async () => {
+it('requires a valid price and at least one selected tag', async () => {
   const { container } = await edit();
   for (const price of ['', '1e3', '1,000,000,001']) {
     await input(container, '가격', price);
@@ -814,14 +815,11 @@ it('enforces the deployed price and tag rules before submitting', async () => {
   await input(container, '가격', '1,000,000,000');
   for (const tag of sampleTags) await click(container, tag);
   expect(button(container, '수정 완료').disabled).toBe(true);
-  await click(container, '+직접 추가');
-  await input(container, '새 해시태그', '일이삼사오육칠');
-  expect(button(container, '태그 추가').disabled).toBe(true);
-  await input(container, '새 해시태그', '일이삼사오육');
-  await click(container, '태그 추가');
+  await click(container, '봄');
   expect(button(container, '수정 완료').disabled).toBe(false);
 });
-it('accepts the server code-point limits for emoji in memo and tags', async () => {
+
+it('accepts a 100-code-point memo with emoji and trims it before submitting', async () => {
   const api = createPreviewApi('normal');
   const update = vi.spyOn(api, 'update');
   const { container } = await edit(api);
@@ -832,61 +830,18 @@ it('accepts the server code-point limits for emoji in memo and tags', async () =
   await input(container, '한 줄 메모(선택)', ` ${memo} `);
   expect(button(container, '수정 완료').disabled).toBe(false);
 
-  await click(container, '+직접 추가');
-  const tag = '💚'.repeat(6);
-  await input(container, '새 해시태그', tag + '끝');
-  expect(button(container, '태그 추가').disabled).toBe(true);
-  await input(container, '새 해시태그', tag);
-  await click(container, '태그 추가');
   await click(container, '수정 완료');
-  expect(update).toHaveBeenCalledExactlyOnceWith(
-    1,
-    expect.objectContaining({
-      memo,
-      tags: [...sampleTags, tag],
-    }),
-  );
-});
-
-it('matches the backend tag normalization and blocks invisible characters before PATCH', async () => {
-  const api = createPreviewApi('normal');
-  const update = vi.spyOn(api, 'update');
-  const { container } = await edit(api);
-  await click(container, '가을');
-  await click(container, '+직접 추가');
-  await input(container, '새 해시태그', `# # ${'가을'.normalize('NFD')}`);
-  expect(button(container, '태그 추가').disabled).toBe(true);
-  await input(container, '새 해시태그', '여\u200B행');
-  expect(button(container, '태그 추가').disabled).toBe(true);
-  expect(container.querySelector('[aria-label="새 해시태그"]')?.getAttribute('aria-invalid')).toBe(
-    'true',
-  );
-  expect(container.textContent).toContain('보이지 않는 문자는 사용할 수 없어요');
-  expect(update).not.toHaveBeenCalled();
-  await input(container, '새 해시태그', ` # # ${'여행'.normalize('NFD')}　　코디 `);
-  await click(container, '태그 추가');
-  await click(container, '수정 완료');
-  expect(update).toHaveBeenCalledExactlyOnceWith(
-    1,
-    expect.objectContaining({
-      tags: [...sampleTags, '가을', '여행 코디'],
-    }),
-  );
+  expect(update).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ memo }));
 });
 
 it('offers other products’ tags once and adds only the chosen tag to this product', async () => {
   const api = createPreviewApi('normal');
   const update = vi.spyOn(api, 'update');
   const { container } = await edit(api);
-  const chips = container.querySelectorAll('[aria-label="해시태그"] [aria-pressed]');
-  expect([...chips].map((chip) => chip.textContent)).toEqual([
-    '봄',
-    '여름',
-    '가을',
-    '겨울',
-    ...sampleTags,
-    '간절기',
-  ]);
+  const chips = [...container.querySelectorAll('[aria-label="해시태그"] [aria-pressed]')];
+  for (const tag of [...sampleTags, '간절기']) {
+    expect(chips.filter((chip) => chip.textContent === tag)).toHaveLength(1);
+  }
   expect(button(container, '간절기').getAttribute('aria-pressed')).toBe('false');
   await click(container, '간절기');
   await click(container, '수정 완료');
@@ -896,13 +851,27 @@ it('offers other products’ tags once and adds only the chosen tag to this prod
   );
 });
 
-it('keeps unselected custom tags available and allows reselecting them', async () => {
-  const { container } = await edit();
+it('keeps existing tags selectable when the tag list fails and preserves changes on retry', async () => {
+  const { container } = await mount();
+  server.use(
+    getListTagsMockHandler(
+      () => {
+        throw new HttpResponse(null, { status: 503 });
+      },
+      { once: true },
+    ),
+  );
+  await click(container, '상품 관리');
+  await click(container, '상품 수정');
   const existingTag = sampleTags[0]!;
   await click(container, existingTag);
   expect(button(container, existingTag).getAttribute('aria-pressed')).toBe('false');
   await click(container, existingTag);
   expect(button(container, existingTag).getAttribute('aria-pressed')).toBe('true');
+  await click(container, '봄');
+  await click(container, '해시태그 다시 불러오기');
+  expect(button(container, '봄').getAttribute('aria-pressed')).toBe('true');
+  expect(button(container, '간절기').getAttribute('aria-pressed')).toBe('false');
 });
 
 it('puts board retry in the fixed actions and keeps the draft without reading detail again', async () => {

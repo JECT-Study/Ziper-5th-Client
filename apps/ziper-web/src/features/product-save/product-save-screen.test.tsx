@@ -198,24 +198,6 @@ it('offers saved tags without selecting or deleting them and submits only the se
   expect(calls.saves).toEqual([expect.objectContaining({ tags: ['간절기'] })]);
 });
 
-it('keeps the selection when retrying the user tag list', async () => {
-  mockApi();
-  server.use(
-    getListTagsMockHandler(
-      () => {
-        throw new HttpResponse(null, { status: 503 });
-      },
-      { once: true },
-    ),
-  );
-  await mount();
-  await act(() => button('가을').click());
-  await act(() => button('해시태그 다시 불러오기').click());
-  await settle();
-  expect(button('가을').getAttribute('aria-pressed')).toBe('true');
-  expect(button('간절기').getAttribute('aria-pressed')).toBe('false');
-});
-
 it('normalizes title and tag limits when saving a new product', async () => {
   const calls = mockApi();
   await mount(extractedProduct);
@@ -224,6 +206,7 @@ it('normalizes title and tag limits when saving a new product', async () => {
   await type(tag, '가​을');
   expect(button('추가').disabled).toBe(true);
   expect(tag.getAttribute('aria-invalid')).toBe('true');
+  expect(container.textContent).toContain('보이지 않는 문자는 사용할 수 없어요');
   await type(tag, `# ${'봄'.normalize('NFD')}`);
   expect(button('추가').disabled).toBe(true);
   await type(tag, '💚'.repeat(7));
