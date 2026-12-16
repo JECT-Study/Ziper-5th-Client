@@ -1,4 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import * as loading from '../../components/LoadingScreen.css';
 import { typography, vars } from '../../styles/theme.css';
 import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
@@ -12,19 +13,7 @@ export const shell = style({
   backgroundColor: vars.color.background,
 });
 
-export const notice = style({
-  position: 'fixed',
-  inset: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: vars.space[16],
-  border: 0,
-  backgroundColor: vars.color.background,
-  color: vars.color.text.default,
-  ...typography.title2Bold,
-});
+export const notice = style([loading.screen, loading.cover, loading.message, { border: 0 }]);
 export const noticeIcon = style({ color: vars.color.icon.disabled });
 
 export const header = style({
