@@ -7,6 +7,7 @@ import {
 } from '@ziper/bridge/contract';
 import { loginWithOAuth, logout } from '@ziper/api';
 import { ensureSession, getAccessToken, startSession, userIdOf } from '@ziper/api/http';
+import { trackLogin } from '../../../shared/analytics';
 import { savePendingSignup } from './pendingSignup';
 import { isWebLoginConfigured, startWebLogin } from './webOAuth';
 
@@ -59,6 +60,7 @@ export const webAuth: WebAuthService = {
       }
       if (!data.accessToken) throw new BridgeError('AUTH_FAILED');
       startSession(data.accessToken);
+      trackLogin(provider);
       return signedIn(data.accessToken);
     },
     async current() {

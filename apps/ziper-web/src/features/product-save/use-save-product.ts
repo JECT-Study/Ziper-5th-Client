@@ -9,6 +9,7 @@ import {
 import { ApiError } from '@ziper/api/http';
 import type { FallbackIcon } from '@ziper/api/product-fields';
 import { useState } from 'react';
+import { saveProductKey } from '../../shared/track-mutations';
 
 export type CardImage =
   | { kind: 'linked-product'; url: string }
@@ -88,6 +89,7 @@ export function useSaveProduct() {
   // 저장이 거절돼 다시 보낼 때 같은 사진을 또 올리지 않는다.
   const [uploaded] = useState(() => new WeakMap<File, number>());
   return useMutation({
+    mutationKey: saveProductKey,
     mutationFn: (input: ProductSaveInput) => save(input, uploaded),
     onSuccess: (result, { boardIds }) => {
       if (result.status === 'done') {

@@ -6,6 +6,7 @@ import { BottomNavigation, HeaderIconButton, HeaderMain, showToast } from '../..
 import { HomeBoards } from '../../../features/board';
 import { RecentProducts, RediscoveryBanner } from '../../../features/home';
 import { useCompletedToday } from '../../../features/rediscovery';
+import { track } from '../../../shared/analytics';
 import { useTabNavigation } from '../../../shared/use-tab-navigation';
 import * as styles from '../../../styles/home.css';
 
@@ -44,7 +45,10 @@ function HomePage() {
           completed={completed}
           // 최근 저장(구매 예정) 상품이 없으면 재발견할 상품도 없다. 그때는 상품 등록을 권한다.
           empty={data?.recentProducts.length === 0}
-          onOpen={() => selectTab('rediscover')}
+          onOpen={() => {
+            track('rediscovery_banner_click');
+            selectTab('rediscover');
+          }}
           onRegister={() => {
             if (registration !== 'opening' && status !== 'initializing') void openRegistration();
           }}

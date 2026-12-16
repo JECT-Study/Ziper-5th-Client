@@ -20,6 +20,12 @@ import { loadGuideSeen, saveGuideSeen } from './swipe-guide';
 
 const selectTab = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
+const trackView = vi.hoisted(() => vi.fn());
+const trackSwipe = vi.hoisted(() => vi.fn());
+vi.mock('../../shared/analytics', () => ({
+  trackRediscoveryView: trackView,
+  trackRediscoverySwipe: trackSwipe,
+}));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 vi.mock('../../shared/use-tab-navigation', () => ({ useTabNavigation: () => selectTab }));
 vi.mock('../../bridge/provider', () => ({
@@ -141,6 +147,17 @@ it('sends a delete only after the undo window closes', async () => {
   expect(actions).toEqual([]);
   await wait(200);
   await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
+});
+
+it('tracks one view and only the actions that were not undone', async () => {
+  await open();
+  await click('삭제');
+  await click('되돌리기');
+  expect(trackSwipe).not.toHaveBeenCalled();
+  await click('유지');
+  await click('삭제');
+  expect(trackView.mock.calls).toEqual([[2]]);
+  expect(trackSwipe.mock.calls).toEqual([['KEEP'], ['DELETE']]);
 });
 
 it('sends a keep and the delete waiting before it right away', async () => {

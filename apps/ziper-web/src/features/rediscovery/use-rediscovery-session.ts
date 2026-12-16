@@ -8,6 +8,7 @@ import { errorMessage, isRejected } from '@ziper/api/http';
 import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@ziper/api/schemas';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { showToast } from '../../components';
+import { trackRediscoverySwipe } from '../../shared/analytics';
 import { currentUserId, saveCompletedToday } from './completed-today';
 
 export type SwipeAction = Exclude<RediscoveryActionRequestAction, 'PURCHASE'>;
@@ -52,6 +53,7 @@ export function useRediscoverySession(start: SessionSnapshot) {
         setSent(decisions);
       };
       update([...sentRef.current, decision]);
+      trackRediscoverySwipe(decision.action);
       const request = mutateAsync({
         cardId: decision.card.cardId,
         data: { action: decision.action },
