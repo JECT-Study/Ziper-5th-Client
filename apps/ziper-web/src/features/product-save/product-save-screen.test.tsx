@@ -105,7 +105,8 @@ afterEach(async () => {
 
 const button = (label: string) =>
   [...container.querySelectorAll('button')].find(
-    (element) => element.textContent?.trim() === label,
+    (element) =>
+      element.textContent?.trim() === label || element.getAttribute('aria-label') === label,
   )!;
 const type = (input: HTMLInputElement, value: string) =>
   act(() => {
@@ -178,16 +179,14 @@ it('offers saved tags without selecting or deleting them and submits only the se
   const calls = mockApi();
   await mount();
   expect(button('간절기').getAttribute('aria-pressed')).toBe('false');
-  expect(container.querySelector('[aria-label="간절기 해시태그 삭제"]')).toBeNull();
+  expect(button('간절기 해시태그 삭제')).toBeUndefined();
   await act(() => button('+직접 추가').click());
   const tag = container.querySelector<HTMLInputElement>('input[aria-label="새 해시태그"]')!;
   await type(tag, '#간절기');
   expect(button('추가').disabled).toBe(true);
   await type(tag, '임시');
   await act(() => button('추가').click());
-  await act(() =>
-    container.querySelector<HTMLButtonElement>('[aria-label="임시 해시태그 삭제"]')!.click(),
-  );
+  await act(() => button('임시 해시태그 삭제').click());
   expect(button('임시')).toBeUndefined();
   await act(() => {
     button('간절기').click();

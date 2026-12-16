@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createProductCard,
-  getListTagsQueryKey,
   getGetBoardsQueryKey,
   getGetBoardProductsInfiniteQueryKey,
   getGetHomeSummaryQueryKey,
+  getListTagsQueryKey,
   uploadImage,
 } from '@ziper/api';
 import { ApiError } from '@ziper/api/http';

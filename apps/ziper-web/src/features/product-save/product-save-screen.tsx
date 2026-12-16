@@ -44,8 +44,6 @@ const imageModes = [
 ] as const;
 const won = new Intl.NumberFormat('ko-KR');
 const saveSchema = v.object({ ...productFields, image: requiredImage<CardImage | null>() });
-const toggle = <T,>(selection: T[], value: T) =>
-  selection.includes(value) ? selection.filter((item) => item !== value) : [...selection, value];
 
 type ScreenProps = {
   url: string | null;
@@ -209,7 +207,7 @@ function ProductForm({
     loading: loadingImage,
     settle: settleImage,
   } = useLinkedImage(linkedImage);
-  const [tag, setTag] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const loadedBoards = useGetBoards();
   const boards = loadedBoards.data
@@ -283,7 +281,7 @@ function ProductForm({
     v.is(boardNameSchema(boardNames), boardName);
   const canSave = Boolean(
     valid &&
-    tag === null &&
+    tagDraft === null &&
     image &&
     typeof boards !== 'string' &&
     // 서버가 거절해 아무것도 바뀌지 않은 실패만 다시 보낼 수 있다.
@@ -452,8 +450,8 @@ function ProductForm({
             <ProductTagPicker
               selected={selectedTags}
               onChange={(tags) => form.setFieldValue('tags', tags)}
-              draft={tag}
-              onDraftChange={setTag}
+              draft={tagDraft}
+              onDraftChange={setTagDraft}
               action="추가"
             />
           </section>
@@ -498,11 +496,14 @@ function ProductForm({
                           <Checkbox
                             className={styles.boardCheck}
                             checked={selectedBoards.includes(board.boardId)}
-                            onChange={() =>
-                              form.setFieldValue('boardIds', (current) =>
-                                toggle(current, board.boardId),
-                              )
-                            }
+                            onChange={(event) => {
+                              const { checked } = event.currentTarget;
+                              form.setFieldValue('boardIds', (ids) =>
+                                checked
+                                  ? [...ids, board.boardId]
+                                  : ids.filter((id) => id !== board.boardId),
+                              );
+                            }}
                           >
                             {board.name}
                             <span aria-hidden="true" className={styles.boardCount}>

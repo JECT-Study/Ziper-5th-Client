@@ -7,14 +7,9 @@ export function useInlineEntryTrigger(open: boolean) {
   const wasOpen = useRef(open);
   useLayoutEffect(() => {
     const button = trigger.current;
-    // An inline input disappears on completion; don't steal focus if it already moved elsewhere.
-    if (
-      wasOpen.current &&
-      !open &&
-      button &&
-      button.ownerDocument.activeElement === button.ownerDocument.body
-    ) {
-      button.focus();
+    if (wasOpen.current && !open && button) {
+      const { activeElement, body } = button.ownerDocument;
+      if (activeElement === body) button.focus();
     }
     wasOpen.current = open;
   }, [open]);
