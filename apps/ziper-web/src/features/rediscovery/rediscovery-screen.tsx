@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useGetRediscoveryCards } from '@ziper/api';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, HeaderSub, showToast } from '../../components';
 import { cx } from '../../components/cx';
+import { trackRediscoveryView } from '../../shared/analytics';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { RediscoveryCardSkeleton } from './rediscovery-card';
 import { RediscoveryResult, SessionReport } from './rediscovery-result';
@@ -34,6 +35,10 @@ export function RediscoveryScreen() {
     },
   });
   const cards = query.data?.data.cards;
+  // 구매 완료 목록에서 돌아와 이어 볼 때는 새로 조회하지 않으므로 진입으로 다시 세지 않는다.
+  useEffect(() => {
+    if (cards) trackRediscoveryView(cards.length);
+  }, [cards]);
   const start = resume ?? (cards?.length ? { cards, index: 0, sent: [] } : null);
 
   return (

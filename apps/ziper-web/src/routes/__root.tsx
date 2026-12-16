@@ -13,6 +13,7 @@ import { BridgeProvider, usePlatform, type BridgeProviderConfig } from '../bridg
 import { Splash, Toaster } from '../components';
 import { webAuth } from '../features/auth';
 import { ShareEntry } from '../features/product-save/incoming-share';
+import { useAnalytics } from '../shared/analytics';
 import '../styles/global.css';
 import { pageWidthVar } from '../styles/viewport';
 
@@ -111,6 +112,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => onUserChange(() => queryClient.clear()), [queryClient]);
   useServiceWorker();
+  useAnalytics();
 
   return (
     <html lang="ko">

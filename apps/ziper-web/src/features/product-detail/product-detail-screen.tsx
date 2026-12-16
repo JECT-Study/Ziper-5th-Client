@@ -13,6 +13,7 @@ import { Button, Footer, HeaderSub, Icon, LoadingScreen, Modal, showToast } from
 import { ProductManageSheet, type ProductAction } from './product-manage-sheet';
 import { ProductImage } from './product-image';
 import { ProductEditForm, type EditRecovery } from './product-edit-form';
+import { track } from '../../shared/analytics';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { productRejection, readErrorCode, type ProductErrorCode } from './product-errors';
 import { ProductDeleteDialog, useProductDeletion } from './product-delete-dialog';
@@ -243,6 +244,7 @@ export function ProductDetailScreen({
       // Call the opener in the click stack, before contacting the API.
       await openExternal(card.productUrl);
       opened = true;
+      track('product_open_shop');
       if (!operation.signal.aborted)
         await openOriginalUrl(card.cardId, { signal: operation.signal });
     } catch (reason) {
