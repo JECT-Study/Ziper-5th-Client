@@ -874,6 +874,28 @@ it('matches the backend tag normalization and blocks invisible characters before
   );
 });
 
+it('offers other products’ tags once and adds only the chosen tag to this product', async () => {
+  const api = createPreviewApi('normal');
+  const update = vi.spyOn(api, 'update');
+  const { container } = await edit(api);
+  const chips = container.querySelectorAll('[aria-label="해시태그"] [aria-pressed]');
+  expect([...chips].map((chip) => chip.textContent)).toEqual([
+    '봄',
+    '여름',
+    '가을',
+    '겨울',
+    ...sampleTags,
+    '간절기',
+  ]);
+  expect(button(container, '간절기').getAttribute('aria-pressed')).toBe('false');
+  await click(container, '간절기');
+  await click(container, '수정 완료');
+  expect(update).toHaveBeenCalledExactlyOnceWith(
+    1,
+    expect.objectContaining({ tags: [...sampleTags, '간절기'] }),
+  );
+});
+
 it('keeps unselected custom tags available and allows reselecting them', async () => {
   const { container } = await edit();
   const existingTag = sampleTags[0]!;

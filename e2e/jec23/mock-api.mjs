@@ -92,6 +92,20 @@ const rediscoveryDto = ({
 });
 const imageSvg = (color) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#${color}"/></svg>`;
+const seedTags = () =>
+  ['봄', '여름', '가을', '겨울'].map((title, index) => ({
+    tagId: index + 1,
+    title,
+    isDefault: true,
+  }));
+let userTags = seedTags();
+function resolveTag(title) {
+  const existing = userTags.find((tag) => tag.title === title);
+  if (existing) return existing;
+  const tag = { tagId: userTags.length + 1, title, isDefault: false };
+  userTags.push(tag);
+  return tag;
+}
 let cards = seed();
 // 휴지통(JEC-83) 상품. 복구하면 cards 로 돌아간다.
 const seedTrash = () => [
@@ -232,6 +246,7 @@ createServer(async (req, res) => {
         (searchParams.get('expireOnBoardChoicesRefresh') === '1' ? '401' : null);
       removeCardOnEdit = searchParams.get('removeCardOnEdit') === '1';
       duplicateBoardOnCreate = searchParams.get('duplicateBoardOnCreate') === '1';
+      userTags = seedTags();
       cards = seed().filter(
         (card) => searchParams.get('emptyPurchased') !== '1' || card.status !== 'PURCHASED',
       );
@@ -620,6 +635,7 @@ createServer(async (req, res) => {
         ),
       });
     }
+    if (method === 'GET' && pathname === '/api/v1/tags') return json(200, { tags: userTags });
     if (method === 'POST' && pathname === '/api/v1/products/url-check') {
       const { url } = await readJson(req);
       return json(200, {
@@ -647,7 +663,7 @@ createServer(async (req, res) => {
         memo,
         createdAt: new Date().toISOString(),
         boardLinks: new Map(boardIds.map((id) => [id, nextUpdatedOrder])),
-        tags: tags.map((title, i) => ({ title, tagId: i + 1, isDefault: false })),
+        tags: tags.map(resolveTag),
       });
       nextUpdatedOrder += 1;
       cards.push(card);
@@ -766,7 +782,7 @@ createServer(async (req, res) => {
             ? card.imageStatus
             : 'NONE',
         fallbackIcon,
-        tags: tags.map((title, index) => ({ title, tagId: index + 1, isDefault: false })),
+        tags: tags.map(resolveTag),
       });
       finishMirror();
       return committed(dto(card));

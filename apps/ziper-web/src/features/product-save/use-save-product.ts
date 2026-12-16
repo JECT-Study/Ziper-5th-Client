@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   createProductCard,
+  getListTagsQueryKey,
   getGetBoardsQueryKey,
   getGetBoardProductsInfiniteQueryKey,
   getGetHomeSummaryQueryKey,
@@ -91,6 +92,7 @@ export function useSaveProduct() {
     mutationFn: (input: ProductSaveInput) => save(input, uploaded),
     onSuccess: (result, { boardIds }) => {
       if (result.status === 'done') {
+        void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
         for (const boardId of boardIds) {
           void queryClient.invalidateQueries({
             queryKey: getGetBoardProductsInfiniteQueryKey(boardId),

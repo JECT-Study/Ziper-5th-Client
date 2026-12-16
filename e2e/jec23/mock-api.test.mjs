@@ -282,3 +282,28 @@ test('detail and original visits leave purchase ordering stable', async (t) => {
   assert.deepEqual(await list('PRICE_ASC'), [10, 11]);
   assert.deepEqual(await list('PRICE_DESC'), [11, 10]);
 });
+
+test('saved and edited cards reuse user tags without changing other cards', async (t) => {
+  const request = await fixture(t);
+  const tags = () => request('/api/v1/tags').then((response) => response.tags);
+  const input = {
+    productTitle: '가디건',
+    price: 32000,
+    boardIds: [1],
+    fallbackIcon: 'TOP',
+    tags: ['간절기'],
+  };
+  const { cardId } = await request('/api/v1/products', 201, 'POST', {
+    ...input,
+    productUrl: 'https://example.com/a',
+  });
+  const original = await request(detail(cardId));
+  const edited = await request(detail(7), 200, 'PATCH', { ...input, tags: ['간절기', '출근룩'] });
+  assert.deepEqual(edited.tags[0], original.tags[0]);
+  assert.deepEqual(
+    (await tags()).map(({ title }) => title),
+    ['봄', '여름', '가을', '겨울', '간절기', '출근룩'],
+  );
+  await request(detail(7), 200, 'PATCH', { ...input, tags: ['봄'] });
+  assert.deepEqual((await request(detail(cardId))).tags, original.tags);
+});

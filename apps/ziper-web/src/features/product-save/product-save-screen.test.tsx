@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { startSession } from '@ziper/api/http';
-import { getCreateProductCardMockHandler, getUploadImageMockHandler } from '@ziper/api/msw';
+import {
+  getListTagsMockHandler,
+  getCreateProductCardMockHandler,
+  getUploadImageMockHandler,
+} from '@ziper/api/msw';
 import { parseWholeWon } from '@ziper/api/product-fields';
 import type { RuntimeStatus } from '@ziper/bridge/contract';
 import { http, HttpResponse } from 'msw';
@@ -51,6 +55,7 @@ function mockApi({
 }: { check?: Reply; boards?: Reply[]; save?: Reply } = {}) {
   const calls = { checks: 0, boards: 0, saves: [] as unknown[] };
   server.use(
+    getListTagsMockHandler({ tags: [{ tagId: 5, title: '간절기', isDefault: false }] }),
     http.get('*/api/v1/products/extraction-rules', () => HttpResponse.json({ shops })),
     http.post('*/api/v1/products/url-check', () => {
       calls.checks++;
@@ -167,6 +172,49 @@ it('accepts whole won amounts without turning malformed input into a different p
   expect(
     ['0', ' 45,900 ', '1e3', '1,2', '-50', '1,000,000,000', '1000000001'].map(parseWholeWon),
   ).toEqual([0, 45900, null, null, null, 1_000_000_000, null]);
+});
+
+it('offers saved tags without selecting or deleting them and submits only the selection', async () => {
+  const calls = mockApi();
+  await mount();
+  expect(button('간절기').getAttribute('aria-pressed')).toBe('false');
+  expect(container.querySelector('[aria-label="간절기 해시태그 삭제"]')).toBeNull();
+  await act(() => button('+직접 추가').click());
+  const tag = container.querySelector<HTMLInputElement>('input[aria-label="새 해시태그"]')!;
+  await type(tag, '#간절기');
+  expect(button('추가').disabled).toBe(true);
+  await type(tag, '임시');
+  await act(() => button('추가').click());
+  await act(() =>
+    container.querySelector<HTMLButtonElement>('[aria-label="임시 해시태그 삭제"]')!.click(),
+  );
+  expect(button('임시')).toBeUndefined();
+  await act(() => {
+    button('간절기').click();
+    firstBoard().click();
+    button('상의').click();
+  });
+  await type(priceInput(), '1000');
+  await sendForm();
+  expect(calls.saves).toEqual([expect.objectContaining({ tags: ['간절기'] })]);
+});
+
+it('keeps the selection when retrying the user tag list', async () => {
+  mockApi();
+  server.use(
+    getListTagsMockHandler(
+      () => {
+        throw new HttpResponse(null, { status: 503 });
+      },
+      { once: true },
+    ),
+  );
+  await mount();
+  await act(() => button('가을').click());
+  await act(() => button('해시태그 다시 불러오기').click());
+  await settle();
+  expect(button('가을').getAttribute('aria-pressed')).toBe('true');
+  expect(button('간절기').getAttribute('aria-pressed')).toBe('false');
 });
 
 it('normalizes title and tag limits when saving a new product', async () => {

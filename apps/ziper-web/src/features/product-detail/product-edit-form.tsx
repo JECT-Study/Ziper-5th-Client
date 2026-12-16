@@ -30,10 +30,10 @@ import {
   normalizeBoardName,
 } from '../board/board-name';
 import * as boardStyles from '../product-save/product-save.css';
-import { InlineEntry } from '../product-save/inline-entry';
+import { ProductTagPicker } from '../product-save/product-tag-picker';
+import { InlineEntry, useInlineEntryTrigger } from '../product-save/inline-entry';
 import {
   boardsMessage,
-  newTagSchema,
   productFields,
   requiredImage,
   tagsMessage,
@@ -42,8 +42,6 @@ import {
   codePointLength,
   fallbackIcons,
   normalizeTag,
-  seasonTags,
-  tagInputHint,
   type FallbackIcon,
 } from '@ziper/api/product-fields';
 import { productRejection, readErrorCode, type ProductErrorCode } from './product-errors';
@@ -119,25 +117,6 @@ const editErrors: Record<Exclude<ProductErrorCode, 'failed' | 'auth-required'>, 
   'image-unusable': '기존 이미지를 사용할 수 없어요. 새 도안을 선택해 주세요.',
 };
 
-function useInlineEntryTrigger(open: boolean) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(open);
-  useLayoutEffect(() => {
-    const button = trigger.current;
-    // An inline input disappears on completion; don't steal focus if it already moved elsewhere.
-    if (
-      wasOpen.current &&
-      !open &&
-      button &&
-      button.ownerDocument.activeElement === button.ownerDocument.body
-    ) {
-      button.focus();
-    }
-    wasOpen.current = open;
-  }, [open]);
-  return trigger;
-}
-
 export type EditRecovery = 'unknown' | 'auth-required' | 'forbidden' | 'not-found';
 
 export function ProductEditForm({
@@ -175,9 +154,7 @@ export function ProductEditForm({
   const values = useStore(form.store, (state) => state.values);
   const formValid = useStore(form.store, (state) => state.isValid);
   const { tags, boardIds, image } = values;
-  const [tagOptions, setTagOptions] = useState(() => [...new Set([...seasonTags, ...tags])]);
   const [tagDraft, setTagDraft] = useState<string | null>(null);
-  const tagTrigger = useInlineEntryTrigger(tagDraft !== null);
   const imageOptions = useRef<HTMLDivElement>(null);
   const [boardName, setBoardName] = useState<string | null>(null);
   const boardTrigger = useInlineEntryTrigger(boardName !== null);
@@ -241,7 +218,6 @@ export function ProductEditForm({
     }
   }, [boardError, boardsLoading]);
 
-  const newTag = tagDraft === null ? null : v.safeParse(newTagSchema(tags), tagDraft);
   const amount = v.safeParse(productFields.price, values.price);
   const invalidTags = !v.is(productFields.tags, tags);
   const canKeepImage =
@@ -554,54 +530,13 @@ export function ProductEditForm({
             </form.Field>
             <div className={styles.fieldGroup} role="group" aria-label="해시태그">
               <span className={styles.legend}>해시태그</span>
-              <div className={styles.chips}>
-                {tagOptions.map((tag) => (
-                  <ChipFilter
-                    key={tag}
-                    selected={tags.includes(tag)}
-                    onClick={() =>
-                      form.setFieldValue('tags', (current) =>
-                        current.includes(tag)
-                          ? current.filter((item) => item !== tag)
-                          : [...current, tag],
-                      )
-                    }
-                  >
-                    {tag}
-                  </ChipFilter>
-                ))}
-                {tagDraft === null && (
-                  <button
-                    ref={tagTrigger}
-                    type="button"
-                    className={styles.addTag}
-                    onClick={() => setTagDraft('')}
-                  >
-                    +직접 추가
-                  </button>
-                )}
-              </div>
-              {tagDraft !== null && (
-                <InlineEntry
-                  label="새 해시태그"
-                  value={tagDraft}
-                  helperText={tagInputHint}
-                  error={(!newTag?.success && newTag?.issues[0].message) || undefined}
-                  action="태그 추가"
-                  disabled={!newTag?.success}
-                  onChange={setTagDraft}
-                  onConfirm={() => {
-                    if (!newTag?.success) return;
-                    const added = newTag.output;
-                    setTagOptions((current) =>
-                      current.includes(added) ? current : [...current, added],
-                    );
-                    form.setFieldValue('tags', (current) => [...current, added]);
-                    setTagDraft(null);
-                  }}
-                  onCancel={() => setTagDraft(null)}
-                />
-              )}
+              <ProductTagPicker
+                selected={tags}
+                onChange={(next) => form.setFieldValue('tags', next)}
+                draft={tagDraft}
+                onDraftChange={setTagDraft}
+                action="태그 추가"
+              />
               {invalidTags && <p className={styles.caption}>{tagsMessage}</p>}
             </div>
             <form.Field name="memo">

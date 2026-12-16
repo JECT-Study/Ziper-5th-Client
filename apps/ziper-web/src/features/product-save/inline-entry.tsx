@@ -1,5 +1,25 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Button, TextField } from '../../components';
 import * as styles from './product-save.css';
+
+export function useInlineEntryTrigger(open: boolean) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    // An inline input disappears on completion; don't steal focus if it already moved elsewhere.
+    if (
+      wasOpen.current &&
+      !open &&
+      button &&
+      button.ownerDocument.activeElement === button.ownerDocument.body
+    ) {
+      button.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+  return trigger;
+}
 
 export function InlineEntry({
   label,
