@@ -68,6 +68,7 @@ function mockApi({
 async function mount(
   product?: ProductPreview,
   onOpenBoard: (boardId: number) => Promise<void> = async () => {},
+  onClose: () => Promise<void> = async () => {},
 ) {
   const extract = product ? vi.fn().mockResolvedValue({ url, ...product }) : null;
   root = createRoot(container);
@@ -77,7 +78,7 @@ async function mount(
         <ProductSaveScreen
           url={url}
           extract={extract}
-          onClose={() => {}}
+          onClose={onClose}
           onOpenBoard={onOpenBoard}
           initialDraft={{ name: '니트', memo: '', image: null, tags: [], boardIds: [] }}
         />,
@@ -418,12 +419,30 @@ it('does not register the product when the image upload fails', async () => {
   );
 });
 
+it('closes a duplicate only on tap and allows retry when dismissal fails', async () => {
+  const calls = mockApi({
+    check: () =>
+      HttpResponse.json({ canonicalUrl: url, shop: null, supported: true, existingCardId: 3 }),
+  });
+  const close = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue(undefined);
+  const openBoard = vi.fn();
+  await mount(undefined, openBoard, close);
+  expect(container.textContent).toBe('이미 저장한 상품입니다');
+  expect(container.querySelector('header, form')).toBeNull();
+  expect(calls.saves).toHaveLength(0);
+  expect(openBoard).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  const notice = button('이미 저장한 상품입니다');
+  await act(() => notice.click());
+  expect(notice.textContent).toContain('다시 시도');
+  await act(() => notice.click());
+  expect(close).toHaveBeenCalledTimes(2);
+});
+
 it.each([
-  [
-    'duplicate',
-    () => HttpResponse.json({ canonicalUrl: url, shop: null, supported: true, existingCardId: 3 }),
-    '이미 저장한 상품입니다',
-  ],
   [
     'unsupported',
     () => HttpResponse.json({ code: 'INVALID_PRODUCT_URL' }, { status: 400 }),
@@ -435,12 +454,11 @@ it.each([
     '로그인한 뒤 상품을 저장할 수 있어요.',
   ],
   ['error', () => new HttpResponse(null, { status: 500 }), '상품 정보를 불러오지 못했어요.'],
-] as const)('shows the %s lookup state', async (state, check, message) => {
+] as const)('shows the %s lookup state', async (_, check, message) => {
   mockApi({ check });
   server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })));
   await mount();
   expect(container.textContent).toContain(message);
-  if (state === 'duplicate') expect(container.querySelector('header, form')).toBeNull();
 });
 
 it('reuses the uploaded photo when a rejected save is sent again', async () => {

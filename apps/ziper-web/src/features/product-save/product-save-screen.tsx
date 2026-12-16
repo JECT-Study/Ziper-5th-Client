@@ -81,6 +81,9 @@ function useClose(onClose: ScreenProps['onClose'], busy = false) {
 
 function DuplicateProduct({ onClose }: Pick<ScreenProps, 'onClose'>) {
   const { close, closing, closeError } = useClose(onClose);
+  const message = closeError
+    ? '화면을 닫지 못했어요. 다시 시도해 주세요.'
+    : '이미 저장한 상품입니다';
   // 공유 화면은 iOS 뒤로 가기 제스처가 꺼져 있어 안내 화면을 탭해 닫는다.
   return (
     <button
@@ -88,12 +91,10 @@ function DuplicateProduct({ onClose }: Pick<ScreenProps, 'onClose'>) {
       className={styles.notice}
       onClick={close}
       disabled={closing}
-      aria-label="이미 저장한 상품입니다. 닫기"
+      aria-label={closeError ? message : message + '. 닫기'}
     >
       <Icon name="exclamation-circle-fill" size={48} className={styles.noticeIcon} />
-      <span role="alert">
-        {closeError ? '화면을 닫지 못했어요. 다시 시도해 주세요.' : '이미 저장한 상품입니다'}
-      </span>
+      <span role="alert">{message}</span>
     </button>
   );
 }
