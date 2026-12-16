@@ -12,6 +12,21 @@ export const shell = style({
   backgroundColor: vars.color.background,
 });
 
+export const notice = style({
+  position: 'fixed',
+  inset: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: vars.space[16],
+  border: 0,
+  backgroundColor: vars.color.background,
+  color: vars.color.text.default,
+  ...typography.title2Bold,
+});
+export const noticeIcon = style({ color: vars.color.icon.disabled });
+
 export const header = style({
   flexShrink: 0,
   display: 'grid',

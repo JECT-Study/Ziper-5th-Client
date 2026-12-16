@@ -45,13 +45,10 @@ function Incoming() {
       />
     );
   const loading = status === 'initializing' || (status === 'native' && share === undefined);
+  if (loading) return <LoadingScreen message="상품 정보를 불러오는 중이에요" cover />;
   return (
     <ScreenShell onClose={close}>
-      {loading ? (
-        <LoadingScreen message="공유 링크를 확인하는 중이에요" />
-      ) : (
-        <p role="status">공유로 받은 상품 링크가 없어요.</p>
-      )}
+      <p role="status">공유로 받은 상품 링크가 없어요.</p>
     </ScreenShell>
   );
 }

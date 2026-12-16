@@ -150,6 +150,10 @@ it.each(['ready', 'pending'])('does not start a manual lookup on pagehide: %s', 
     await settle();
   };
   await show('web');
+  if (phase === 'pending') {
+    expect(container.textContent).toBe('상품 정보를 불러오는 중이에요');
+    expect(container.querySelector('header')).toBeNull();
+  }
   const price = priceInput();
   if (phase === 'ready') await type(price, '36000');
   await show('closed');
@@ -374,9 +378,9 @@ it('requires the deployed fields and does not resend an uncertain write', async 
 });
 
 it.each([
-  [409, 'DUPLICATE_PRODUCT_URL', '이미 저장한 상품 링크예요.', true],
-  [400, 'INVALID_REQUEST', '저장하지 못했어요. 다시 시도해 주세요.', false],
-] as const)('reports a rejected save (%i)', async (status, code, message, locked) => {
+  [409, 'DUPLICATE_PRODUCT_URL', '이미 저장한 상품입니다'],
+  [400, 'INVALID_REQUEST', '저장하지 못했어요. 다시 시도해 주세요.'],
+] as const)('reports a rejected save (%i)', async (status, code, message) => {
   mockApi({ save: () => HttpResponse.json({ code }, { status }) });
   await mount();
   await act(() => {
@@ -387,7 +391,8 @@ it.each([
   await type(priceInput(), '1000');
   await sendForm();
   expect(container.querySelector('[role=alert]')?.textContent).toBe(message);
-  expect(button('보드에 저장하기').disabled).toBe(locked);
+  if (status === 409) expect(container.querySelector('form')).toBeNull();
+  else expect(button('보드에 저장하기').disabled).toBe(false);
 });
 
 it('does not register the product when the image upload fails', async () => {
@@ -417,7 +422,7 @@ it.each([
   [
     'duplicate',
     () => HttpResponse.json({ canonicalUrl: url, shop: null, supported: true, existingCardId: 3 }),
-    '이미 저장한 상품 링크예요.',
+    '이미 저장한 상품입니다',
   ],
   [
     'unsupported',
@@ -430,11 +435,12 @@ it.each([
     '로그인한 뒤 상품을 저장할 수 있어요.',
   ],
   ['error', () => new HttpResponse(null, { status: 500 }), '상품 정보를 불러오지 못했어요.'],
-] as const)('shows the %s lookup state', async (_, check, message) => {
+] as const)('shows the %s lookup state', async (state, check, message) => {
   mockApi({ check });
   server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })));
   await mount();
   expect(container.textContent).toContain(message);
+  if (state === 'duplicate') expect(container.querySelector('header, form')).toBeNull();
 });
 
 it('reuses the uploaded photo when a rejected save is sent again', async () => {

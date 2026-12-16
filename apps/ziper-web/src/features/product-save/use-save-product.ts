@@ -34,7 +34,8 @@ export type ProductSaveInput = {
  */
 export type ProductSaveResult =
   | { status: 'done'; boardId: number }
-  | { status: 'rejected'; reason: 'duplicate' | 'auth-required' | 'failed' }
+  | { status: 'duplicate' }
+  | { status: 'rejected'; reason: 'auth-required' | 'failed' }
   | { status: 'unknown' };
 
 async function save(
@@ -75,7 +76,7 @@ async function save(
     if (error instanceof ApiError) {
       if (error.status === 401) return { status: 'rejected', reason: 'auth-required' };
       if (error.status === 409 && error.code === 'DUPLICATE_PRODUCT_URL')
-        return { status: 'rejected', reason: 'duplicate' };
+        return { status: 'duplicate' };
       if (image.kind === 'upload' && error.status === 404) uploaded.delete(image.file);
       if ([400, 403, 404].includes(error.status)) return { status: 'rejected', reason: 'failed' };
     }
