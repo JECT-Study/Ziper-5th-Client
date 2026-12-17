@@ -54,7 +54,7 @@ it('accepts emoji within the code-point limits', () => {
 });
 
 it('normalizes a new tag and blocks duplicates and invisible characters', () => {
-  expect(v.parse(newTagSchema([]), '#  봄 코디')).toBe('봄 코디');
+  expect(v.parse(newTagSchema([]), ` # # ${'봄'.normalize('NFD')}　　코디 `)).toBe('봄 코디');
   expect(v.safeParse(newTagSchema(['봄']), '#봄').success).toBe(false);
   expect(v.safeParse(newTagSchema([]), '봄​').issues?.[0].message).toBe(
     '해시태그에 보이지 않는 문자는 사용할 수 없어요.',

@@ -6,6 +6,7 @@ import {
   getGetPurchasedProductsMockHandler,
   getPurchaseProductMockHandler,
   getGetBoardsMockHandler,
+  getListTagsMockHandler,
   getGetProductCardDetailMockHandler,
   getOpenOriginalUrlMockHandler,
   getReissueMockHandler,
@@ -264,6 +265,9 @@ export function serve(api: TestApi) {
         };
       }),
     ),
+    getListTagsMockHandler({
+      tags: [...sampleProduct.tags, { tagId: 13, title: '간절기', isDefault: false }],
+    }),
     getGetBoardsMockHandler(({ request }) =>
       reply(async () => ({
         boards: (await api.listBoards(request.signal)).map(boardResponse),

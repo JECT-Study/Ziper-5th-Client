@@ -7,6 +7,19 @@ const seedBoards = () => [
   { boardId: 2, name: '가을 코디' },
 ];
 let boards = seedBoards();
+let userTags = ['봄', '여름', '가을', '겨울'].map((title, index) => ({
+  tagId: index + 1,
+  title,
+  isDefault: true,
+}));
+function resolveTag(title) {
+  const existing = userTags.find((tag) => tag.title === title);
+  if (existing) return existing;
+  const tag = { tagId: userTags.length + 1, title, isDefault: false };
+  userTags.push(tag);
+  return tag;
+}
+
 const createdAt = '2026-11-22T00:00:00Z';
 const autoToken = 'jec23-local-fixture';
 const refreshCookie = 'jec23_refresh';
@@ -35,7 +48,7 @@ const product = (cardId, productTitle, price, boardIds, status = 'PLANNED') => (
   imageStatus: 'NONE',
   fallbackIcon: 'TOP',
   link: { status: 'AVAILABLE' },
-  tags: [{ tagId: 3, title: '가을', isDefault: true }],
+  tags: [resolveTag('가을')],
 });
 const seed = () => [
   product(7, '오버핏 울 블렌드 니트 가디건', 39000, [1, 2]),
@@ -224,6 +237,7 @@ createServer(async (req, res) => {
       requireLogin = searchParams.get('auth') === 'email';
       session = null;
       boards = seedBoards();
+      userTags = userTags.filter((tag) => tag.isDefault);
       trash = seedTrash();
       me = seedMe();
       deleteBoardOnEdit = searchParams.get('deleteBoardOnEdit') === '1';
@@ -620,6 +634,7 @@ createServer(async (req, res) => {
         ),
       });
     }
+    if (method === 'GET' && pathname === '/api/v1/tags') return json(200, { tags: userTags });
     if (method === 'POST' && pathname === '/api/v1/products/url-check') {
       const { url } = await readJson(req);
       return json(200, {
@@ -647,7 +662,7 @@ createServer(async (req, res) => {
         memo,
         createdAt: new Date().toISOString(),
         boardLinks: new Map(boardIds.map((id) => [id, nextUpdatedOrder])),
-        tags: tags.map((title, i) => ({ title, tagId: i + 1, isDefault: false })),
+        tags: tags.map(resolveTag),
       });
       nextUpdatedOrder += 1;
       cards.push(card);
@@ -766,7 +781,7 @@ createServer(async (req, res) => {
             ? card.imageStatus
             : 'NONE',
         fallbackIcon,
-        tags: tags.map((title, index) => ({ title, tagId: index + 1, isDefault: false })),
+        tags: tags.map(resolveTag),
       });
       finishMirror();
       return committed(dto(card));

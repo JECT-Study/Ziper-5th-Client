@@ -112,14 +112,6 @@ export const chips = style({
   padding: 0,
   listStyle: 'none',
 });
-export const addTag = style([
-  chipFilter.base,
-  {
-    selectors: {
-      '&&': { background: vars.color.background, border: `1px solid ${vars.color.border.default}` },
-    },
-  },
-]);
 export const chip = style([
   chipFilter.base,
   { overflowWrap: 'anywhere', maxWidth: '100%', whiteSpace: 'normal' },

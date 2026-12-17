@@ -14,29 +14,23 @@ import tops from '../../assets/product-save/tops.png';
 import {
   Button,
   Checkbox,
-  ChipFilter,
   Icon,
   LoadingScreen,
   SegmentedControl,
   TextField,
 } from '../../components';
-import {
-  productLimits,
-  seasonTags,
-  tagInputHint,
-  type FallbackIcon,
-} from '@ziper/api/product-fields';
+import { productLimits, type FallbackIcon } from '@ziper/api/product-fields';
 import { useForm, useStore } from '@tanstack/react-form';
 import * as v from 'valibot';
 import { boardNameSchema, normalizeBoardName } from '../board/board-name';
-import { InlineEntry } from './inline-entry';
-import { newTagSchema, productFields, requiredImage } from './product-schema';
+import { InlineEntry, useInlineEntryTrigger } from './inline-entry';
+import { ProductTagPicker } from './product-tag-picker';
+import { productFields, requiredImage } from './product-schema';
 import { useProductLookup, type ExtractProduct, type ProductLookup } from './product-lookup';
 import { useSaveProduct, type CardImage, type ProductSaveResult } from './use-save-product';
 import { useLinkedImage } from './use-linked-image';
 import * as styles from './product-save.css';
 
-const initialTags: readonly string[] = seasonTags;
 const templates: readonly { id: FallbackIcon; label: string; src: string }[] = [
   { id: 'TOP', label: '상의', src: tops },
   { id: 'PANTS', label: '하의', src: pants },
@@ -50,8 +44,6 @@ const imageModes = [
 ] as const;
 const won = new Intl.NumberFormat('ko-KR');
 const saveSchema = v.object({ ...productFields, image: requiredImage<CardImage | null>() });
-const toggle = <T,>(selection: T[], value: T) =>
-  selection.includes(value) ? selection.filter((item) => item !== value) : [...selection, value];
 
 type ScreenProps = {
   url: string | null;
@@ -221,8 +213,7 @@ function ProductForm({
     loading: loadingImage,
     settle: settleImage,
   } = useLinkedImage(linkedImage);
-  const [tags, setTags] = useState(initialTags);
-  const [tag, setTag] = useState<string | null>(null);
+  const [tagDraft, setTagDraft] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const loadedBoards = useGetBoards();
   const boards = loadedBoards.data
@@ -237,7 +228,7 @@ function ProductForm({
   const [saveResult, setSaveResult] = useState<ProductSaveResult | null>(null);
   const [opening, setOpening] = useState<'idle' | 'busy' | 'error'>('idle');
   const boardList = useRef<HTMLUListElement>(null);
-  const focusTrigger = useRef<'tag' | 'board' | null>(null);
+  const boardTrigger = useInlineEntryTrigger(boardName !== null);
   const busy = useRef(false);
 
   const form = useForm({
@@ -289,7 +280,6 @@ function ProductForm({
   const image = linkedImageSelected && imageStatus !== 'ready' ? null : selectedImage;
   const creatingBoard = createBoardMutation.isPending;
   const pending = saving ? 'save' : creatingBoard ? 'board' : null;
-  const newTag = tag === null ? null : v.safeParse(newTagSchema(tags), tag);
   const boardNames = typeof boards === 'string' ? [] : boards.map((board) => board.name);
   const canCreateBoard =
     boardName !== null &&
@@ -297,6 +287,7 @@ function ProductForm({
     v.is(boardNameSchema(boardNames), boardName);
   const canSave = Boolean(
     valid &&
+    tagDraft === null &&
     image &&
     typeof boards !== 'string' &&
     // 서버가 거절해 아무것도 바뀌지 않은 실패만 다시 보낼 수 있다.
@@ -307,26 +298,9 @@ function ProductForm({
       ? saveErrors[saveResult.reason]
       : saveResult?.status === 'unknown' && saveErrors.unknown;
 
-  function closeTagEntry() {
-    focusTrigger.current = 'tag';
-    setTag(null);
-  }
   function closeBoardEntry() {
-    focusTrigger.current = 'board';
     setBoardError(false);
     setBoardName(null);
-  }
-  function restoreTrigger(kind: 'tag' | 'board', button: HTMLButtonElement | null) {
-    if (button && focusTrigger.current === kind) {
-      focusTrigger.current = null;
-      button.focus();
-    }
-  }
-  function addTag() {
-    if (!newTag?.success) return;
-    setTags([...tags, newTag.output]);
-    form.setFieldValue('tags', (current) => [...current, newTag.output]);
-    closeTagEntry();
   }
   async function createBoard() {
     if (!boardName || !canCreateBoard || busy.current) return;
@@ -480,56 +454,13 @@ function ProductForm({
           <CardImagePicker image={image} setImage={setImage} />
           <section className={styles.group} aria-label="해시태그">
             <p className={styles.label}>해시태그 (1개 이상)</p>
-            <div className={styles.tags}>
-              {tags.map((value) => (
-                <span className={styles.customTag} key={value}>
-                  <ChipFilter
-                    selected={selectedTags.includes(value)}
-                    onClick={() => form.setFieldValue('tags', (current) => toggle(current, value))}
-                  >
-                    {value}
-                  </ChipFilter>
-                  {!initialTags.includes(value) && (
-                    <button
-                      type="button"
-                      className={styles.removeTag}
-                      aria-label={value + ' 해시태그 삭제'}
-                      onClick={() => {
-                        setTags(tags.filter((item) => item !== value));
-                        form.setFieldValue('tags', (current) =>
-                          current.filter((item) => item !== value),
-                        );
-                      }}
-                    >
-                      <Icon name="xmark-circle-fill" size={16} />
-                    </button>
-                  )}
-                </span>
-              ))}
-              {tag === null && (
-                <ChipFilter
-                  className={styles.addTag}
-                  ref={(button) => restoreTrigger('tag', button)}
-                  aria-pressed={undefined}
-                  onClick={() => setTag('')}
-                >
-                  +직접 추가
-                </ChipFilter>
-              )}
-            </div>
-            {tag !== null && (
-              <InlineEntry
-                label="새 해시태그"
-                value={tag}
-                helperText={tagInputHint}
-                error={(!newTag?.success && newTag?.issues[0].message) || undefined}
-                action="추가"
-                disabled={!newTag?.success}
-                onChange={setTag}
-                onConfirm={addTag}
-                onCancel={closeTagEntry}
-              />
-            )}
+            <ProductTagPicker
+              selected={selectedTags}
+              onChange={(tags) => form.setFieldValue('tags', tags)}
+              draft={tagDraft}
+              onDraftChange={setTagDraft}
+              action="추가"
+            />
           </section>
           <form.Field name="memo">
             {(field) => (
@@ -572,11 +503,14 @@ function ProductForm({
                           <Checkbox
                             className={styles.boardCheck}
                             checked={selectedBoards.includes(board.boardId)}
-                            onChange={() =>
-                              form.setFieldValue('boardIds', (current) =>
-                                toggle(current, board.boardId),
-                              )
-                            }
+                            onChange={(event) => {
+                              const { checked } = event.currentTarget;
+                              form.setFieldValue('boardIds', (ids) =>
+                                checked
+                                  ? [...ids, board.boardId]
+                                  : ids.filter((id) => id !== board.boardId),
+                              );
+                            }}
                           >
                             {board.name}
                             <span aria-hidden="true" className={styles.boardCount}>
@@ -594,7 +528,7 @@ function ProductForm({
                       <button
                         type="button"
                         className={styles.addBoard}
-                        ref={(button) => restoreTrigger('board', button)}
+                        ref={boardTrigger}
                         onClick={() => setBoardName('')}
                       >
                         <Icon name="plus-small-line" size={16} />새 보드 만들기

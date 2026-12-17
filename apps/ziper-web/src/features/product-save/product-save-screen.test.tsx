@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { startSession } from '@ziper/api/http';
-import { getCreateProductCardMockHandler, getUploadImageMockHandler } from '@ziper/api/msw';
+import {
+  getListTagsMockHandler,
+  getCreateProductCardMockHandler,
+  getUploadImageMockHandler,
+} from '@ziper/api/msw';
 import { parseWholeWon } from '@ziper/api/product-fields';
 import type { RuntimeStatus } from '@ziper/bridge/contract';
 import { http, HttpResponse } from 'msw';
@@ -51,6 +55,7 @@ function mockApi({
 }: { check?: Reply; boards?: Reply[]; save?: Reply } = {}) {
   const calls = { checks: 0, boards: 0, saves: [] as unknown[] };
   server.use(
+    getListTagsMockHandler({ tags: [{ tagId: 5, title: '간절기', isDefault: false }] }),
     http.get('*/api/v1/products/extraction-rules', () => HttpResponse.json({ shops })),
     http.post('*/api/v1/products/url-check', () => {
       calls.checks++;
@@ -101,7 +106,8 @@ afterEach(async () => {
 
 const button = (label: string) =>
   [...container.querySelectorAll('button')].find(
-    (element) => element.textContent?.trim() === label,
+    (element) =>
+      element.textContent?.trim() === label || element.getAttribute('aria-label') === label,
   )!;
 const type = (input: HTMLInputElement, value: string) =>
   act(() => {
@@ -174,6 +180,29 @@ it('accepts whole won amounts without turning malformed input into a different p
   ).toEqual([0, 45900, null, null, null, 1_000_000_000, null]);
 });
 
+it('offers saved tags without selecting or deleting them and submits only the selection', async () => {
+  const calls = mockApi();
+  await mount();
+  expect(button('간절기').getAttribute('aria-pressed')).toBe('false');
+  expect(button('간절기 해시태그 삭제')).toBeUndefined();
+  await act(() => button('+직접 추가').click());
+  const tag = container.querySelector<HTMLInputElement>('input[aria-label="새 해시태그"]')!;
+  await type(tag, '#간절기');
+  expect(button('추가').disabled).toBe(true);
+  await type(tag, '임시');
+  await act(() => button('추가').click());
+  await act(() => button('임시 해시태그 삭제').click());
+  expect(button('임시')).toBeUndefined();
+  await act(() => {
+    button('간절기').click();
+    firstBoard().click();
+    button('상의').click();
+  });
+  await type(priceInput(), '1000');
+  await sendForm();
+  expect(calls.saves).toEqual([expect.objectContaining({ tags: ['간절기'] })]);
+});
+
 it('normalizes title and tag limits when saving a new product', async () => {
   const calls = mockApi();
   await mount(extractedProduct);
@@ -182,6 +211,7 @@ it('normalizes title and tag limits when saving a new product', async () => {
   await type(tag, '가​을');
   expect(button('추가').disabled).toBe(true);
   expect(tag.getAttribute('aria-invalid')).toBe('true');
+  expect(container.textContent).toContain('보이지 않는 문자는 사용할 수 없어요');
   await type(tag, `# ${'봄'.normalize('NFD')}`);
   expect(button('추가').disabled).toBe(true);
   await type(tag, '💚'.repeat(7));

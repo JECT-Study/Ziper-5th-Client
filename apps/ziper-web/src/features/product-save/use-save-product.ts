@@ -4,6 +4,7 @@ import {
   getGetBoardsQueryKey,
   getGetBoardProductsInfiniteQueryKey,
   getGetHomeSummaryQueryKey,
+  getListTagsQueryKey,
   uploadImage,
 } from '@ziper/api';
 import { ApiError } from '@ziper/api/http';
@@ -94,6 +95,7 @@ export function useSaveProduct() {
     mutationFn: (input: ProductSaveInput) => save(input, uploaded),
     onSuccess: (result, { boardIds }) => {
       if (result.status === 'done') {
+        void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
         for (const boardId of boardIds) {
           void queryClient.invalidateQueries({
             queryKey: getGetBoardProductsInfiniteQueryKey(boardId),

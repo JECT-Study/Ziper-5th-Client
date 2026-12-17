@@ -1,5 +1,20 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Button, TextField } from '../../components';
 import * as styles from './product-save.css';
+
+export function useInlineEntryTrigger(open: boolean) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    if (wasOpen.current && !open && button) {
+      const { activeElement, body } = button.ownerDocument;
+      if (activeElement === body) button.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
+  return trigger;
+}
 
 export function InlineEntry({
   label,
