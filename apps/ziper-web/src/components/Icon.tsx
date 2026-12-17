@@ -7,6 +7,7 @@ import chevronRightLine from '../assets/icons/chevron-right-line.svg';
 import chevronRightSmallLine from '../assets/icons/chevron-right-small-line.svg';
 import chevronUpLine from '../assets/icons/chevron-up-line.svg';
 import dot3HorizontalLine from '../assets/icons/dot3-horizontal-line.svg';
+import exclamationCircleFill from '../assets/icons/exclamation-circle-fill.svg';
 import eyeFill from '../assets/icons/eye-fill.svg';
 import eyeSlashFill from '../assets/icons/eye-slash-fill.svg';
 import gridFill from '../assets/icons/grid-fill.svg';
@@ -35,6 +36,7 @@ const ICONS = {
   'chevron-right-small-line': chevronRightSmallLine,
   'chevron-up-line': chevronUpLine,
   'dot3-horizontal-line': dot3HorizontalLine,
+  'exclamation-circle-fill': exclamationCircleFill,
   'eye-fill': eyeFill,
   'eye-slash-fill': eyeSlashFill,
   'grid-fill': gridFill,

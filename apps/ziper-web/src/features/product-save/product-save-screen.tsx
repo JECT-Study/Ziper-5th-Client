@@ -62,6 +62,48 @@ type ScreenProps = {
   initialDraft?: InitialDraft;
 };
 
+export function ProductLoading() {
+  return <LoadingScreen message="상품 정보를 불러오는 중이에요" cover />;
+}
+
+function useClose(onClose: ScreenProps['onClose'], busy = false) {
+  const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle');
+
+  const disabled = busy || status === 'busy';
+  async function close() {
+    if (disabled) return;
+    setStatus('busy');
+    try {
+      await onClose();
+    } catch {
+      setStatus('error');
+    }
+  }
+
+  return {
+    close,
+    disabled,
+    error: status === 'error' ? '화면을 닫지 못했어요. 다시 시도해 주세요.' : null,
+  };
+}
+
+function DuplicateProduct({ onClose }: Pick<ScreenProps, 'onClose'>) {
+  const { close, disabled, error } = useClose(onClose);
+  const message = error ?? '이미 저장한 상품입니다';
+  return (
+    <button
+      type="button"
+      className={styles.notice}
+      onClick={close}
+      disabled={disabled}
+      aria-label={error ?? message + '. 닫기'}
+    >
+      <Icon name="exclamation-circle-fill" size={48} className={styles.noticeIcon} />
+      <span role="alert">{message}</span>
+    </button>
+  );
+}
+
 export function ScreenShell({
   children,
   onClose,
@@ -73,19 +115,7 @@ export function ScreenShell({
   busy?: boolean;
   back?: boolean;
 }) {
-  const [closeError, setCloseError] = useState(false);
-  const [closing, setClosing] = useState(false);
-  async function close() {
-    if (closing || busy) return;
-    setClosing(true);
-    setCloseError(false);
-    try {
-      await onClose();
-    } catch {
-      setClosing(false);
-      setCloseError(true);
-    }
-  }
+  const { close, disabled, error } = useClose(onClose, busy);
   return (
     <main className={styles.shell}>
       <header className={styles.header}>
@@ -93,17 +123,17 @@ export function ScreenShell({
           className={styles.close}
           type="button"
           aria-label={back ? '뒤로 가기' : '닫기'}
-          disabled={busy || closing}
-          onClick={() => void close()}
+          disabled={disabled}
+          onClick={close}
         >
           <Icon name={back ? 'chevron-left-line' : 'xmark-line'} />
         </button>
         <h1 className={styles.title}>상품 저장</h1>
       </header>
       <div className={styles.body}>
-        {closeError && (
+        {error && (
           <p className={styles.error} role="alert">
-            화면을 닫지 못했어요. 다시 시도해 주세요.
+            {error}
           </p>
         )}
         {children}
@@ -112,18 +142,12 @@ export function ScreenShell({
   );
 }
 
-type Ready = Extract<ProductLookup, { status: 'ready' }>;
-
-const authMessage = '로그인한 뒤 상품을 저장할 수 있어요.';
 const saveErrors = {
-  duplicate: '이미 저장한 상품 링크예요.',
+  'auth-required': '로그인한 뒤 상품을 저장할 수 있어요.',
   failed: '저장하지 못했어요. 다시 시도해 주세요.',
   unknown: '저장 결과를 확인할 수 없어요. 다시 저장하기 전 보드를 확인해 주세요.',
-  'auth-required': authMessage,
-} satisfies Record<
-  Extract<ProductSaveResult, { status: 'rejected' }>['reason'] | 'unknown',
-  string
->;
+};
+
 type InitialDraft = {
   name?: string;
   memo: string;
@@ -139,46 +163,28 @@ export function ProductSaveScreen({
   ...formProps
 }: ScreenProps & { paused?: boolean }) {
   const { onClose } = formProps;
-  const lookup = useProductLookup(url, extract, paused);
-  const loaded = lookup.data ?? {
-    status: lookup.isError ? ('error' as const) : ('loading' as const),
-  };
+  const { data, isPending, isLoadingError, refetch } = useProductLookup(url, extract, paused);
 
-  if (!url)
-    return (
-      <ScreenShell onClose={onClose}>
-        <UnsupportedLink />
-      </ScreenShell>
-    );
-  if (loaded.status === 'ready')
-    return <ProductForm {...formProps} lookup={loaded} sourceURL={url} />;
+  if (url && isPending) return <ProductLoading />;
+  if (data?.status === 'duplicate') return <DuplicateProduct onClose={onClose} />;
+  if (url && data?.status === 'ready')
+    return <ProductForm {...formProps} lookup={data} sourceURL={url} />;
+
   return (
     <ScreenShell onClose={onClose}>
-      {loaded.status === 'unsupported' && <UnsupportedLink />}
-      {loaded.status === 'duplicate' && <p role="alert">{saveErrors.duplicate}</p>}
-      {loaded.status === 'auth-required' && <p role="status">{authMessage}</p>}
-      {loaded.status === 'loading' && (
-        <LoadingScreen
-          message={
-            formProps.entryMode === 'auto'
-              ? '상품 정보를 불러오는 중이에요'
-              : '상품 링크를 확인하는 중이에요'
-          }
-        />
+      {(!url || data?.status === 'unsupported') && (
+        <p role="status">
+          지원하지 않는 상품 링크예요. 쇼핑몰의 상품 페이지에서 다시 공유해 주세요.
+        </p>
       )}
-      {loaded.status === 'error' && (
+      {data?.status === 'auth-required' && <p role="status">{saveErrors[data.status]}</p>}
+      {isLoadingError && (
         <>
           <p role="alert">상품 정보를 불러오지 못했어요.</p>
-          <Button onClick={() => void lookup.refetch()}>다시 시도</Button>
+          <Button onClick={() => void refetch()}>다시 시도</Button>
         </>
       )}
     </ScreenShell>
-  );
-}
-
-function UnsupportedLink() {
-  return (
-    <p role="status">지원하지 않는 상품 링크예요. 쇼핑몰의 상품 페이지에서 다시 공유해 주세요.</p>
   );
 }
 
@@ -196,7 +202,7 @@ function ProductForm({
   entryMode,
   initialDraft,
 }: Omit<ScreenProps, 'url'> & {
-  lookup: Ready;
+  lookup: Extract<ProductLookup, { status: 'ready' }>;
   sourceURL: string;
 }) {
   const { url, shop, product } = lookup;
@@ -361,6 +367,7 @@ function ProductForm({
     }
   }
 
+  if (saveResult?.status === 'duplicate') return <DuplicateProduct onClose={onClose} />;
   if (saveResult?.status === 'done') {
     return (
       <ScreenShell onClose={onClose} busy={opening !== 'error'}>

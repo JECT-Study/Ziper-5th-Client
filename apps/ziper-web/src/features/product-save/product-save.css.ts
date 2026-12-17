@@ -1,4 +1,5 @@
 import { globalStyle, style } from '@vanilla-extract/css';
+import * as loading from '../../components/LoadingScreen.css';
 import { typography, vars } from '../../styles/theme.css';
 import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
@@ -11,6 +12,9 @@ export const shell = style({
   flexDirection: 'column',
   backgroundColor: vars.color.background,
 });
+
+export const notice = style([loading.screen, loading.cover, loading.message, { border: 0 }]);
+export const noticeIcon = style({ color: vars.color.icon.disabled });
 
 export const header = style({
   flexShrink: 0,

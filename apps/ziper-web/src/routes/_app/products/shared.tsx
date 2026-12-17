@@ -1,10 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { BridgeError } from '@ziper/bridge/contract';
 import { usePlatform } from '../../../bridge/provider';
-import { LoadingScreen } from '../../../components';
 import { useIncomingShare } from '../../../features/product-save/incoming-share';
 import { ConnectedProductSave } from '../../../features/product-save/connected-product-save';
-import { ScreenShell } from '../../../features/product-save/product-save-screen';
+import { ProductLoading, ScreenShell } from '../../../features/product-save/product-save-screen';
 
 export const Route = createFileRoute('/_app/products/shared')({
   component: Incoming,
@@ -45,13 +44,10 @@ function Incoming() {
       />
     );
   const loading = status === 'initializing' || (status === 'native' && share === undefined);
+  if (loading) return <ProductLoading />;
   return (
     <ScreenShell onClose={close}>
-      {loading ? (
-        <LoadingScreen message="공유 링크를 확인하는 중이에요" />
-      ) : (
-        <p role="status">공유로 받은 상품 링크가 없어요.</p>
-      )}
+      <p role="status">공유로 받은 상품 링크가 없어요.</p>
     </ScreenShell>
   );
 }

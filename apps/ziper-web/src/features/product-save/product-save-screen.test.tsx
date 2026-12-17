@@ -68,6 +68,7 @@ function mockApi({
 async function mount(
   product?: ProductPreview,
   onOpenBoard: (boardId: number) => Promise<void> = async () => {},
+  onClose: () => Promise<void> = async () => {},
 ) {
   const extract = product ? vi.fn().mockResolvedValue({ url, ...product }) : null;
   root = createRoot(container);
@@ -77,7 +78,7 @@ async function mount(
         <ProductSaveScreen
           url={url}
           extract={extract}
-          onClose={() => {}}
+          onClose={onClose}
           onOpenBoard={onOpenBoard}
           initialDraft={{ name: '니트', memo: '', image: null, tags: [], boardIds: [] }}
         />,
@@ -150,6 +151,10 @@ it.each(['ready', 'pending'])('does not start a manual lookup on pagehide: %s', 
     await settle();
   };
   await show('web');
+  if (phase === 'pending') {
+    expect(container.textContent).toBe('상품 정보를 불러오는 중이에요');
+    expect(container.querySelector('header')).toBeNull();
+  }
   const price = priceInput();
   if (phase === 'ready') await type(price, '36000');
   await show('closed');
@@ -374,9 +379,9 @@ it('requires the deployed fields and does not resend an uncertain write', async 
 });
 
 it.each([
-  [409, 'DUPLICATE_PRODUCT_URL', '이미 저장한 상품 링크예요.', true],
-  [400, 'INVALID_REQUEST', '저장하지 못했어요. 다시 시도해 주세요.', false],
-] as const)('reports a rejected save (%i)', async (status, code, message, locked) => {
+  [409, 'DUPLICATE_PRODUCT_URL', '이미 저장한 상품입니다'],
+  [400, 'INVALID_REQUEST', '저장하지 못했어요. 다시 시도해 주세요.'],
+] as const)('reports a rejected save (%i)', async (status, code, message) => {
   mockApi({ save: () => HttpResponse.json({ code }, { status }) });
   await mount();
   await act(() => {
@@ -387,7 +392,8 @@ it.each([
   await type(priceInput(), '1000');
   await sendForm();
   expect(container.querySelector('[role=alert]')?.textContent).toBe(message);
-  expect(button('보드에 저장하기').disabled).toBe(locked);
+  if (status === 409) expect(container.querySelector('form')).toBeNull();
+  else expect(button('보드에 저장하기').disabled).toBe(false);
 });
 
 it('does not register the product when the image upload fails', async () => {
@@ -413,12 +419,30 @@ it('does not register the product when the image upload fails', async () => {
   );
 });
 
+it('closes a duplicate only on tap and allows retry when dismissal fails', async () => {
+  const calls = mockApi({
+    check: () =>
+      HttpResponse.json({ canonicalUrl: url, shop: null, supported: true, existingCardId: 3 }),
+  });
+  const close = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue(undefined);
+  const openBoard = vi.fn();
+  await mount(undefined, openBoard, close);
+  expect(container.textContent).toBe('이미 저장한 상품입니다');
+  expect(container.querySelector('header, form')).toBeNull();
+  expect(calls.saves).toHaveLength(0);
+  expect(openBoard).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  const notice = button('이미 저장한 상품입니다');
+  await act(() => notice.click());
+  expect(notice.textContent).toContain('다시 시도');
+  await act(() => notice.click());
+  expect(close).toHaveBeenCalledTimes(2);
+});
+
 it.each([
-  [
-    'duplicate',
-    () => HttpResponse.json({ canonicalUrl: url, shop: null, supported: true, existingCardId: 3 }),
-    '이미 저장한 상품 링크예요.',
-  ],
   [
     'unsupported',
     () => HttpResponse.json({ code: 'INVALID_PRODUCT_URL' }, { status: 400 }),
