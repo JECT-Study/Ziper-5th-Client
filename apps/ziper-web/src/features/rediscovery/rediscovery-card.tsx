@@ -65,7 +65,17 @@ export function RediscoveryCard({ card, ...progress }: RediscoveryCardProps) {
 export function RediscoveryCardSkeleton() {
   return (
     <div className={styles.card} aria-hidden>
-      <div className={styles.media} />
+      <Progress position={0} total={5} />
+      <div className={styles.skeletonMedia} />
+      <div className={styles.info}>
+        <div className={styles.skeletonLine.shop} />
+        <div className={styles.skeletonLine.title} />
+        <div className={styles.skeletonLine.price} />
+      </div>
+      <div className={styles.memo}>
+        <div className={styles.skeletonLine.memoLabel} />
+        <div className={styles.skeletonLine.memoText} />
+      </div>
     </div>
   );
 }
