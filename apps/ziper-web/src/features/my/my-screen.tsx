@@ -7,6 +7,7 @@ import { BottomNavigation, Button, HeaderSub, Modal, showToast } from '../../com
 import { useLogout } from '../auth';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
+import { myProfileOptions } from './profile';
 import * as styles from './my.css';
 
 // 약관 본문은 랜딩(ziper-landing)의 /terms/{service|privacy} 페이지에 있다. 가입 화면의 약관 보기와 같은 주소다.
@@ -24,8 +25,8 @@ export function MyScreen() {
   const selectTab = useTabNavigation();
   const { platform, status } = usePlatform();
   const { logout, pending: loggingOut } = useLogout();
-  const profile = useGetMyProfile({ query: { select: ({ data }) => data } });
-  const me = profile.data;
+  const profile = useGetMyProfile(myProfileOptions);
+  const me = profile.data?.data;
 
   const [confirmLogout, setConfirmLogout] = useState(false);
   const closeLogout = () => {

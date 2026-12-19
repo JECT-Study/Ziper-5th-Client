@@ -4,9 +4,10 @@ import { getGetMyProfileQueryKey, getGetMyProfileQueryOptions } from '@ziper/api
 import { startSession } from '@ziper/api/http';
 import { getGetMyProfileMockHandler, getGetMyProfileResponseMock } from '@ziper/api/msw';
 import { afterEach, expect, it, vi } from 'vitest';
-import { deferred } from '../../../packages/bridge/test/deferred';
-import { getRouter } from './router';
-import { server } from './test/server';
+import { deferred } from '../../../../../packages/bridge/test/deferred';
+import { getRouter } from '../../router';
+import { myProfileOptions } from './profile';
+import { server } from '../../test/server';
 
 afterEach(() => startSession(null));
 
@@ -27,7 +28,7 @@ it('prefetches the profile on authenticated entry and reuses it on My', async ()
   const profile = vi.fn(() => pending.promise);
   server.use(getGetMyProfileMockHandler(profile));
   const client = await enter('/');
-  const options = getGetMyProfileQueryOptions();
+  const options = getGetMyProfileQueryOptions(myProfileOptions);
   expect(client.isFetching({ queryKey: options.queryKey })).toBe(1);
   pending.resolve(response);
   await client.fetchQuery(options);

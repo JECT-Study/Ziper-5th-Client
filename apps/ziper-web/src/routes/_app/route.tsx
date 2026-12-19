@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { getGetMyProfileQueryOptions } from '@ziper/api';
 import { requireSignedIn } from '../../features/auth';
+import { prefetchMyProfile } from '../../features/my/profile';
 import { PendingFrame } from './-pending-frame';
 
 export const Route = createFileRoute('/_app')({
@@ -10,8 +10,7 @@ export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context: { queryClient }, location }) => {
     await requireSignedIn();
     if (location.pathname === '/products/new' || location.pathname === '/products/shared') return;
-    const profile = getGetMyProfileQueryOptions({ query: { retry: false } });
-    if (!queryClient.getQueryState(profile.queryKey)) void queryClient.prefetchQuery(profile);
+    prefetchMyProfile(queryClient);
   },
   pendingComponent: PendingFrame,
   // 기본값(1초 기다렸다 표시, 한 번 뜨면 0.5초 유지)이면 앱이 미리 켠 웹뷰에서 흰 화면이 남거나 내용이 늦게 뜬다.
