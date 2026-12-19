@@ -17,6 +17,21 @@ globalStyle('html, body', {
   overscrollBehaviorY: 'none',
 });
 
+// 앱처럼 쓰는 화면이라 글자 드래그 선택과 iOS 길게 누르기 메뉴(복사·저장·미리보기)를 끈다.
+// Android 이미지 길게 누르기와 데스크톱 오른쪽 클릭은 CSS 로 안 막혀서 __root 의 contextmenu 처리가 맡는다.
+globalStyle('body', {
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  WebkitTouchCallout: 'none',
+});
+
+// 입력칸까지 막으면 커서 이동·선택·붙여넣기가 안 된다.
+globalStyle('input, textarea, [contenteditable]:not([contenteditable="false"])', {
+  userSelect: 'text',
+  WebkitUserSelect: 'text',
+  WebkitTouchCallout: 'default',
+});
+
 const clickable =
   ':where(a[href], button, summary, select, input:is([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"]), [role="button"], [role="link"], [role="tab"])';
 

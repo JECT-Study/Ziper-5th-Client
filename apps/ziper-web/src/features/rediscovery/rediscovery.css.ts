@@ -33,9 +33,6 @@ export const deck = style({
   flex: 1,
   minHeight: 0,
   margin: `13px ${vars.space[16]} 0`,
-  userSelect: 'none',
-  WebkitUserSelect: 'none',
-  WebkitTouchCallout: 'none',
 });
 
 // 마지막 카드가 나가는 동안 완료 화면 위에 같은 크기(버튼 줄 87px 제외)로 남는다.
