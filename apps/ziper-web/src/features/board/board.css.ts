@@ -10,6 +10,7 @@ export const card = style({
   padding: vars.space[12],
   borderRadius: vars.radius.l,
   backgroundColor: vars.palette.gray100,
+  cursor: 'pointer',
 });
 
 export const cardButton = style({
