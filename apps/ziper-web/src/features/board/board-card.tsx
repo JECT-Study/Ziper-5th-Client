@@ -39,8 +39,9 @@ export function BoardCard({
   className,
 }: BoardCardProps) {
   return (
-    <div className={cx(styles.card, className)}>
-      <button type="button" className={styles.cardButton} onClick={onOpen} aria-label={name}>
+    // 카드 어디를 눌러도 열린다. 안쪽 버튼의 click 도 여기로 올라오므로 버튼에는 onClick 을 두지 않는다.
+    <div className={cx(styles.card, className)} onClick={onOpen}>
+      <button type="button" className={styles.cardButton} aria-label={name}>
         <div className={styles.collage}>
           <Tile image={previewImages[0]} large />
           <Tile image={previewImages[1]} />
@@ -54,7 +55,11 @@ export function BoardCard({
             <button
               type="button"
               className={styles.more}
-              onClick={onMore}
+              onClick={(event) => {
+                // 카드의 onOpen 까지 올라가지 않게 막는다.
+                event.stopPropagation();
+                onMore();
+              }}
               aria-label={`${name} 보드 관리`}
             >
               <Icon name="dot3-horizontal-line" />
