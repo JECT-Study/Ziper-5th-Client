@@ -1,13 +1,12 @@
 // @vitest-environment happy-dom
 import { createMemoryHistory } from '@tanstack/react-router';
-import { getGetMyProfileQueryKey, getGetMyProfileQueryOptions } from '@ziper/api';
 import { startSession } from '@ziper/api/http';
 import { getGetMyProfileMockHandler, getGetMyProfileResponseMock } from '@ziper/api/msw';
 import { afterEach, expect, it, vi } from 'vitest';
 import { deferred } from '../../../../../packages/bridge/test/deferred';
 import { getRouter } from '../../router';
 import { server } from '../../test/server';
-import { myProfileOptions } from './profile';
+import { myProfileQuery } from './queries';
 
 afterEach(() => startSession(null));
 
@@ -30,12 +29,11 @@ it.each(['/', '/products/new', '/products/shared'])(
     const profile = vi.fn(() => pending.promise);
     server.use(getGetMyProfileMockHandler(profile));
     const client = await enter(path);
-    const options = getGetMyProfileQueryOptions(myProfileOptions);
-    expect(client.isFetching({ queryKey: options.queryKey })).toBe(1);
-    const inFlight = client.query(options);
+    expect(client.isFetching({ queryKey: myProfileQuery.queryKey })).toBe(1);
+    const inFlight = client.query(myProfileQuery);
     pending.resolve(response);
-    await inFlight;
-    await client.query(options);
+    await expect(inFlight).resolves.toEqual(response);
+    await client.query(myProfileQuery);
     expect(profile).toHaveBeenCalledOnce();
   },
 );
@@ -43,5 +41,5 @@ it.each(['/', '/products/new', '/products/shared'])(
 it('skips profile prefetch when authentication fails', async () => {
   startSession(null);
   const client = await enter('/');
-  expect(client.getQueryState(getGetMyProfileQueryKey())).toBeUndefined();
+  expect(client.getQueryState(myProfileQuery.queryKey)).toBeUndefined();
 });

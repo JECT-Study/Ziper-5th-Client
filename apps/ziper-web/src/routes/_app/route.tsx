@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { prefetchGetMyProfileQuery } from '@ziper/api';
 import { requireSignedIn } from '../../features/auth';
-import { myProfileOptions } from '../../features/my/profile';
+import { myProfileQuery } from '../../features/my/queries';
 import { PendingFrame } from './-pending-frame';
 
 export const Route = createFileRoute('/_app')({
@@ -11,7 +11,7 @@ export const Route = createFileRoute('/_app')({
   beforeLoad: requireSignedIn,
   loader: ({ context }) => {
     void prefetchGetMyProfileQuery(context.queryClient, {
-      query: { ...myProfileOptions.query, retry: false },
+      query: { ...myProfileQuery, retry: false },
     });
   },
   pendingComponent: PendingFrame,

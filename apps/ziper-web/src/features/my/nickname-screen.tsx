@@ -1,17 +1,17 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { getGetMyProfileQueryKey, useChangeNickname, useGetMyProfile } from '@ziper/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useChangeNickname } from '@ziper/api';
 import { ApiError, errorMessage, isRejected } from '@ziper/api/http';
 import { useState } from 'react';
 import { Button, TextField, showToast } from '../../components';
 import { NICKNAME_MAX, StepScreen, useNicknameCheck } from '../auth';
-import { myProfileOptions } from './profile';
+import { myProfileQuery } from './queries';
 import { useLeave } from './use-leave';
 
 // Figma "마이페이지 - 프로필 수정 (닉네임)" (1216:9431 · 1216:9469 · 1220:12514)
 export function NicknameScreen() {
   const leave = useLeave();
   const queryClient = useQueryClient();
-  const current = useGetMyProfile(myProfileOptions).data?.data.nickname;
+  const current = useQuery(myProfileQuery).data?.nickname;
   const [nickname, setNickname] = useState('');
   // 저장할 때 서버가 다시 거절한 이유. 입력을 고치면 지운다.
   const [rejected, setRejected] = useState<string>();
@@ -28,7 +28,7 @@ export function NicknameScreen() {
 
   function finish(message: string) {
     void queryClient.invalidateQueries({
-      queryKey: getGetMyProfileQueryKey(),
+      queryKey: myProfileQuery.queryKey,
       refetchType: 'none',
     });
     showToast(message);
