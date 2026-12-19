@@ -56,10 +56,6 @@ export const card = style({
   border: 'none',
   borderRadius: vars.radius.l,
   backgroundColor: vars.palette.gray100,
-  // 길게 눌러 선택할 때 iOS 글자 선택·확대 메뉴가 뜨지 않게 한다.
-  userSelect: 'none',
-  WebkitUserSelect: 'none',
-  WebkitTouchCallout: 'none',
 });
 
 // 선택 모드에서는 버튼이 빠지고 카드 전체가 선택 버튼이 된다.

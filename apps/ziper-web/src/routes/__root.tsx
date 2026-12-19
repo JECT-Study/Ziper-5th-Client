@@ -108,10 +108,34 @@ function useServiceWorker() {
   }, []);
 }
 
+const editable = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+
+// 데스크톱 오른쪽 클릭과 Android 웹뷰의 이미지 길게 누르기 메뉴를 막는다.
+// Android 는 -webkit-touch-callout 을 무시해서 CSS 만으로는 안 막힌다. 입력칸의 복사·붙여넣기 메뉴는 남긴다.
+// 이미지를 끌어서 다른 곳에 놓는 것도 막는다(-webkit-user-drag 는 표준이 아니라 이벤트로 막는다).
+function useBlockContextMenu() {
+  useEffect(() => {
+    const blockMenu = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest(editable)) return;
+      event.preventDefault();
+    };
+    const blockImageDrag = (event: DragEvent) => {
+      if (event.target instanceof HTMLImageElement) event.preventDefault();
+    };
+    document.addEventListener('contextmenu', blockMenu);
+    document.addEventListener('dragstart', blockImageDrag);
+    return () => {
+      document.removeEventListener('contextmenu', blockMenu);
+      document.removeEventListener('dragstart', blockImageDrag);
+    };
+  }, []);
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => onUserChange(() => queryClient.clear()), [queryClient]);
   useServiceWorker();
+  useBlockContextMenu();
   useAnalytics();
 
   return (
