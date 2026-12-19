@@ -25,16 +25,21 @@ export function NicknameScreen() {
     setRejected(undefined);
   }
 
+  function finish(message: string) {
+    void queryClient.invalidateQueries({
+      queryKey: getGetMyProfileQueryKey(),
+      refetchType: 'none',
+    });
+    showToast(message);
+    leave();
+  }
+
   function submit() {
     if (!available || change.isPending) return;
     change.mutate(
       { data: { nickname } },
       {
-        onSuccess: () => {
-          void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-          showToast('닉네임이 변경되었습니다.');
-          leave();
-        },
+        onSuccess: () => finish('닉네임이 변경되었습니다.'),
         onError: (failure) => {
           if (failure instanceof ApiError && failure.code === 'DUPLICATE_NICKNAME') {
             // 확인한 뒤 다른 사람이 먼저 가져갔다.
@@ -43,9 +48,7 @@ export function NicknameScreen() {
             setRejected(errorMessage(failure, '한글, 영문, 숫자 2~10자로 입력해주세요'));
           } else if (!isRejected(failure)) {
             // 5xx·응답 유실은 이미 바뀌었을 수 있다. 다시 보내지 않고 마이에서 결과를 보게 한다.
-            void queryClient.invalidateQueries({ queryKey: getGetMyProfileQueryKey() });
-            showToast('변경 결과를 확인하지 못했어요. 마이페이지에서 닉네임을 확인해 주세요.');
-            leave();
+            finish('변경 결과를 확인하지 못했어요. 마이페이지에서 닉네임을 확인해 주세요.');
           } else {
             showToast(errorMessage(failure, '닉네임을 변경하지 못했어요. 다시 시도해 주세요.'));
           }

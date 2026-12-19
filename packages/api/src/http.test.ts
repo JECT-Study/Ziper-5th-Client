@@ -238,15 +238,28 @@ it.each([
   },
 );
 
+const userToken = (sub: string) => `x.${btoa(JSON.stringify({ sub }))}.y`;
+
 it('notifies only when a different account signs in', async () => {
   const { onUserChange, startSession } = await import('./http');
-  const token = (sub: string) => `x.${btoa(JSON.stringify({ sub }))}.y`;
   const listener = vi.fn();
   onUserChange(listener);
-  startSession(token('1'));
+  startSession(userToken('1'));
   startSession(null);
-  startSession(token('1'));
+  startSession(userToken('1'));
   expect(listener).not.toHaveBeenCalled();
-  startSession(token('2'));
+  startSession(userToken('2'));
+  expect(listener).toHaveBeenCalledOnce();
+});
+
+it('detects an account switch after restoring the first session from a cookie', async () => {
+  const { ensureSession, onUserChange, startSession } = await import('./http');
+  vi.stubGlobal('fetch', async () => Response.json({ accessToken: userToken('1') }));
+  const listener = vi.fn();
+  onUserChange(listener);
+  await ensureSession();
+  expect(listener).not.toHaveBeenCalled();
+  startSession(null);
+  startSession(userToken('2'));
   expect(listener).toHaveBeenCalledOnce();
 });
