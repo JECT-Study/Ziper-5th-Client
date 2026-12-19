@@ -62,6 +62,10 @@ export function onUserChange(listener: () => void) {
 
 export function startSession(token: string | null) {
   sessionRevision += 1;
+  setAccessToken(token);
+}
+
+function setAccessToken(token: string | null) {
   accessToken = token;
   checked = true;
   const user = token && userIdOf(token);
@@ -128,8 +132,7 @@ function refreshAccessToken() {
       if (revision !== sessionRevision) return false;
       const token = (body as { accessToken?: unknown } | null)?.accessToken;
       if (typeof token !== 'string' || !token.trim()) throw new Error('Invalid session response');
-      accessToken = token;
-      checked = true;
+      setAccessToken(token);
       return true;
     } catch (error) {
       if (revision !== sessionRevision) return false;
