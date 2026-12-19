@@ -1,6 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useGetRediscoveryCards } from '@ziper/api';
+import { getApplyRediscoveryActionMutationKey, useGetRediscoveryCards } from '@ziper/api';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
@@ -24,21 +24,23 @@ export function RediscoveryScreen() {
   const { platform, status } = usePlatform();
   const selectTab = useTabNavigation();
   const resume = useResume();
-  // 처리 중에 순서가 바뀌지 않도록 다시 불러오지 않는다.
+  const pending = useIsMutating({ mutationKey: getApplyRediscoveryActionMutationKey() });
+  const [cards, setCards] = useState<SessionSnapshot['cards']>();
+  // 이전 탭에서 보낸 결정이 반영된 뒤에만 새 세션을 시작한다.
+  const enabled = !resume && !cards && !pending;
   const query = useGetRediscoveryCards({
     query: {
-      enabled: !resume,
-      staleTime: Infinity,
-      gcTime: 0,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
+      enabled,
+      staleTime: 5_000,
+      gcTime: 5_000,
     },
   });
-  const cards = query.data?.data.cards;
-  // 구매 완료 목록에서 돌아와 이어 볼 때는 새로 조회하지 않으므로 진입으로 다시 세지 않는다.
+  // 재조회 중인 이전 목록은 건너뛰고, 시작한 세션의 순서는 고정한다.
   useEffect(() => {
-    if (cards) trackRediscoveryView(cards.length);
-  }, [cards]);
+    if (!enabled || !query.isSuccess || query.fetchStatus !== 'idle') return;
+    setCards(query.data.data.cards);
+    trackRediscoveryView(query.data.data.cards.length);
+  }, [enabled, query.isSuccess, query.fetchStatus, query.data]);
   const start = resume ?? (cards?.length ? { cards, index: 0, sent: [] } : null);
 
   return (
@@ -61,7 +63,7 @@ export function RediscoveryScreen() {
             {'저장 후 14일이 지난 미조회 상품이\n생기면 여기서 다시 살펴볼 수 있어요.'}
           </p>
         </RediscoveryResult>
-      ) : query.isError ? (
+      ) : enabled && query.isError ? (
         <div className={styles.status}>
           <p role="alert">재발견할 상품을 불러오지 못했어요.</p>
           <Button variant="secondary" size="small" onClick={() => void query.refetch()}>
@@ -69,7 +71,7 @@ export function RediscoveryScreen() {
           </Button>
         </div>
       ) : (
-        <div className={styles.body} aria-busy="true">
+        <div className={styles.loading} aria-busy="true">
           <div className={styles.deck}>
             <RediscoveryCardSkeleton />
           </div>
