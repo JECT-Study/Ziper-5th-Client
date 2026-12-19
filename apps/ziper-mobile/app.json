@@ -44,12 +44,12 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.ject.ziper",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "appleTeamId": "Y9M8N9M76J"
     },
     "android": {
       "package": "com.ject.ziper",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
