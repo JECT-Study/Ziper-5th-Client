@@ -134,20 +134,19 @@ async function open(client?: QueryClient) {
 }
 
 it('reuses an empty result for five seconds from the response', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] });
+  const start = Date.now();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(start);
   const client = createTestQueryClient();
-  const load = vi.fn(() => ({ totalCount: 0, cards: [] }));
-  server.use(getGetRediscoveryCardsMockHandler(load));
+  server.use(getGetRediscoveryCardsMockHandler({ totalCount: 0, cards: [] }, { once: true }));
   await render(<RediscoveryScreen />, client);
   await vi.waitFor(() => expect(text()).toContain('상품이 없어요'));
 
-  vi.setSystemTime(Date.now() + 4_000);
+  now.mockReturnValue(start + 4_999);
   await render(<RediscoveryScreen />, client);
   expect(text()).toContain('상품이 없어요');
-  expect(load).toHaveBeenCalledTimes(1);
+  expect(client.isFetching()).toBe(0);
 
-  vi.setSystemTime(Date.now() + 1_001);
-  server.use(getGetRediscoveryCardsMockHandler({ totalCount: cards.length, cards }));
+  now.mockReturnValue(start + 5_000);
   await open(client);
 });
 
@@ -157,11 +156,11 @@ it('waits for a pending decision before starting another session', async () => {
   await open(client);
   await click('유지');
   expect(progress()).toBe('2개 중 2번째');
-  const load = vi.fn(() => ({ totalCount: 1, cards: cards.slice(1) }));
-  server.use(getGetRediscoveryCardsMockHandler(load));
   await render(<RediscoveryScreen />, client);
   expect(progress()).toBeUndefined();
-  expect(load).not.toHaveBeenCalled();
+  expect(client.isFetching()).toBe(0);
+
+  server.use(getGetRediscoveryCardsMockHandler({ totalCount: 1, cards: cards.slice(1) }));
   release();
   await vi.waitFor(() => expect(progress()).toBe('1개 중 1번째'));
   expect(text()).not.toContain('니트 가디건');

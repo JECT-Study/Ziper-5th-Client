@@ -24,23 +24,22 @@ export function RediscoveryScreen() {
   const { platform, status } = usePlatform();
   const selectTab = useTabNavigation();
   const resume = useResume();
-  const pending = useIsMutating({ mutationKey: getApplyRediscoveryActionMutationKey() });
+  const pendingActions = useIsMutating({ mutationKey: getApplyRediscoveryActionMutationKey() });
   const [cards, setCards] = useState<SessionSnapshot['cards']>();
-  // 이전 탭에서 보낸 결정이 반영된 뒤에만 새 세션을 시작한다.
-  const enabled = !resume && !cards && !pending;
   const query = useGetRediscoveryCards({
     query: {
-      enabled,
+      enabled: !resume && !cards && pendingActions === 0,
+      select: ({ data }) => data.cards,
       staleTime: 5_000,
       gcTime: 5_000,
     },
   });
-  // 재조회 중인 이전 목록은 건너뛰고, 시작한 세션의 순서는 고정한다.
+  // 세션을 시작하면 캐시가 만료돼도 카드 순서를 유지한다.
+  if (query.isEnabled && !query.isStale && query.data) setCards(query.data);
+
   useEffect(() => {
-    if (!enabled || !query.isSuccess || query.fetchStatus !== 'idle') return;
-    setCards(query.data.data.cards);
-    trackRediscoveryView(query.data.data.cards.length);
-  }, [enabled, query.isSuccess, query.fetchStatus, query.data]);
+    if (cards) trackRediscoveryView(cards.length);
+  }, [cards]);
   const start = resume ?? (cards?.length ? { cards, index: 0, sent: [] } : null);
 
   return (
@@ -63,7 +62,7 @@ export function RediscoveryScreen() {
             {'저장 후 14일이 지난 미조회 상품이\n생기면 여기서 다시 살펴볼 수 있어요.'}
           </p>
         </RediscoveryResult>
-      ) : enabled && query.isError ? (
+      ) : query.isEnabled && query.isError ? (
         <div className={styles.status}>
           <p role="alert">재발견할 상품을 불러오지 못했어요.</p>
           <Button variant="secondary" size="small" onClick={() => void query.refetch()}>
@@ -71,7 +70,7 @@ export function RediscoveryScreen() {
           </Button>
         </div>
       ) : (
-        <div className={styles.loading} aria-busy="true">
+        <div className={cx(styles.body, styles.loading)} aria-busy="true">
           <div className={styles.deck}>
             <RediscoveryCardSkeleton />
           </div>
