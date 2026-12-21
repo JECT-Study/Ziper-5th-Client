@@ -392,8 +392,14 @@ it.each(['sheet dismiss', 'bridge back', 'route blur'] as const)(
   },
 );
 
-it('keeps an encoded external-looking deep link on the service origin', async () => {
-  await renderRouter(routes, { initialUrl: '/%2F%2Fevil.test' });
-  expect(screen.getByText(/^WebView: /).props.children.join('')).not.toMatch(/evil\.test\//);
-  expect(screen.queryByText(/WebView: https?:\/\/evil\.test/)).toBeNull();
+it('rejects an encoded external-looking deep link without opening a WebView or external app', async () => {
+  const open = vi.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  try {
+    await renderRouter(routes, { initialUrl: '/%2F%2Fevil.test' });
+    expect(screen.getByText('잘못된 화면 주소예요.')).toBeTruthy();
+    expect(screen.queryByText(/^WebView:/)).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+  } finally {
+    open.mockRestore();
+  }
 });
