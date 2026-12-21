@@ -27,6 +27,12 @@ export const body = style({
   flexDirection: 'column',
 });
 
+const appear = keyframes({ from: { opacity: 0 } });
+export const loading = style({
+  animation: `${appear} 100ms ease-out 150ms backwards`,
+  '@media': { [REDUCED_MOTION]: { animationDuration: '1ms' } },
+});
+
 export const deck = style({
   position: 'relative',
   isolation: 'isolate',
@@ -179,6 +185,17 @@ export const memo = style({
 
 export const memoLabel = style({ margin: 0, color: vars.color.text.default });
 export const memoText = style({ margin: 0, ...clamp, color: vars.color.text.strong });
+
+export const skeletonMedia = style([media, { backgroundColor: vars.palette.gray200 }]);
+
+const line = style({ backgroundColor: vars.palette.gray300, borderRadius: vars.radius.xs });
+export const skeletonLine = styleVariants({
+  shop: [line, { width: '20%', height: 12, margin: '5px 0 10px' }],
+  title: [line, { width: '70%', height: 16 }],
+  price: [line, { width: '32%', height: 20, margin: '15px 0 4px' }],
+  memoLabel: [line, { width: '20%', height: 10, margin: '4px 0' }],
+  memoText: [line, { width: '46%', height: 12, margin: '3px 0' }],
+});
 
 export const actions = style({
   position: 'relative',

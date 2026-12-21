@@ -1,9 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  getGetRediscoveryCardsQueryKey,
-  useApplyRediscoveryAction,
-  useGetRediscoveryReport,
-} from '@ziper/api';
+import { useApplyRediscoveryAction, useGetRediscoveryReport } from '@ziper/api';
 import { errorMessage, isRejected } from '@ziper/api/http';
 import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@ziper/api/schemas';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -20,16 +16,17 @@ export type SessionSnapshot = {
 };
 
 const UNDO_MS = 3_000;
-const [rediscoveryKey] = getGetRediscoveryCardsQueryKey();
 
 /**
  * 삭제는 되돌릴 수 있게 3초 뒤에 보낸다. 다음 카드를 처리하거나 화면을 떠나면 바로 보낸다.
  * 되돌리기가 없는 유지·구매 완료와 마지막 카드는 바로 보낸다.
  */
 export function useRediscoverySession(start: SessionSnapshot) {
-  const [cards] = useState(start.cards);
+  const { cards } = start;
   const queryClient = useQueryClient();
-  const { mutateAsync } = useApplyRediscoveryAction();
+  const { mutateAsync } = useApplyRediscoveryAction({
+    mutation: { onSettled: () => void queryClient.invalidateQueries() },
+  });
   const report = useGetRediscoveryReport();
   const [index, setIndex] = useState(start.index);
   const [pending, setPending] = useState<Decision | null>(null);
@@ -80,14 +77,11 @@ export function useRediscoverySession(start: SessionSnapshot) {
               saveCompletedToday(sentRef.current.length);
             }
           }
-          void queryClient.invalidateQueries({
-            predicate: (query) => query.queryKey[0] !== rediscoveryKey,
-          });
         });
       inFlight.current.add(request);
       return request;
     },
-    [cards, userId, mutateAsync, queryClient],
+    [cards, userId, mutateAsync],
   );
 
   const flush = useCallback(() => {

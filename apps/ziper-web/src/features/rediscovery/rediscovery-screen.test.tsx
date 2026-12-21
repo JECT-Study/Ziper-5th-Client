@@ -133,6 +133,40 @@ async function open(client?: QueryClient) {
   await vi.waitFor(() => expect(text()).toContain('니트 가디건'));
 }
 
+it('reuses an empty result for five seconds from the response', async () => {
+  const start = Date.now();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const client = createTestQueryClient();
+  server.use(getGetRediscoveryCardsMockHandler({ totalCount: 0, cards: [] }, { once: true }));
+  await render(<RediscoveryScreen />, client);
+  await vi.waitFor(() => expect(text()).toContain('상품이 없어요'));
+
+  now.mockReturnValue(start + 4_999);
+  await render(<RediscoveryScreen />, client);
+  expect(text()).toContain('상품이 없어요');
+  expect(client.isFetching()).toBe(0);
+
+  now.mockReturnValue(start + 5_000);
+  await open(client);
+});
+
+it('waits for a pending decision before starting another session', async () => {
+  const client = createTestQueryClient();
+  const release = holdReply();
+  await open(client);
+  await click('유지');
+  expect(progress()).toBe('2개 중 2번째');
+  await render(<RediscoveryScreen />, client);
+  expect(progress()).toBeUndefined();
+  expect(client.isFetching()).toBe(0);
+
+  server.use(getGetRediscoveryCardsMockHandler({ totalCount: 1, cards: cards.slice(1) }));
+  release();
+  await vi.waitFor(() => expect(progress()).toBe('1개 중 1번째'));
+  expect(text()).not.toContain('니트 가디건');
+  expect(trackView.mock.calls).toEqual([[2], [1]]);
+});
+
 it('sends a delete only after the undo window closes', async () => {
   await open();
   await click('삭제');

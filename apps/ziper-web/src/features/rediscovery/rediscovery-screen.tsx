@@ -1,6 +1,6 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useGetRediscoveryCards } from '@ziper/api';
+import { getApplyRediscoveryActionMutationKey, useGetRediscoveryCards } from '@ziper/api';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
@@ -24,18 +24,19 @@ export function RediscoveryScreen() {
   const { platform, status } = usePlatform();
   const selectTab = useTabNavigation();
   const resume = useResume();
-  // 처리 중에 순서가 바뀌지 않도록 다시 불러오지 않는다.
+  const pendingActions = useIsMutating({ mutationKey: getApplyRediscoveryActionMutationKey() });
+  const [cards, setCards] = useState<SessionSnapshot['cards']>();
   const query = useGetRediscoveryCards({
     query: {
-      enabled: !resume,
-      staleTime: Infinity,
-      gcTime: 0,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
+      enabled: !resume && !cards && pendingActions === 0,
+      select: ({ data }) => data.cards,
+      staleTime: 5_000,
+      gcTime: 5_000,
     },
   });
-  const cards = query.data?.data.cards;
-  // 구매 완료 목록에서 돌아와 이어 볼 때는 새로 조회하지 않으므로 진입으로 다시 세지 않는다.
+  // 세션을 시작하면 캐시가 만료돼도 카드 순서를 유지한다.
+  if (query.isEnabled && !query.isStale && query.data) setCards(query.data);
+
   useEffect(() => {
     if (cards) trackRediscoveryView(cards.length);
   }, [cards]);
@@ -61,7 +62,7 @@ export function RediscoveryScreen() {
             {'저장 후 14일이 지난 미조회 상품이\n생기면 여기서 다시 살펴볼 수 있어요.'}
           </p>
         </RediscoveryResult>
-      ) : query.isError ? (
+      ) : query.isEnabled && query.isError ? (
         <div className={styles.status}>
           <p role="alert">재발견할 상품을 불러오지 못했어요.</p>
           <Button variant="secondary" size="small" onClick={() => void query.refetch()}>
@@ -69,7 +70,7 @@ export function RediscoveryScreen() {
           </Button>
         </div>
       ) : (
-        <div className={styles.body} aria-busy="true">
+        <div className={cx(styles.body, styles.loading)} aria-busy="true">
           <div className={styles.deck}>
             <RediscoveryCardSkeleton />
           </div>
