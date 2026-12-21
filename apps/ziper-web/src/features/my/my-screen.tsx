@@ -1,5 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useGetMyProfile } from '@ziper/api';
 import type { MyProfileResponse } from '@ziper/api/schemas';
 import { useState, type ReactNode } from 'react';
 import { usePlatform } from '../../bridge/provider';
@@ -7,6 +7,7 @@ import { BottomNavigation, Button, HeaderSub, Modal, showToast } from '../../com
 import { useLogout } from '../auth';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
+import { myProfileQuery } from './queries';
 import * as styles from './my.css';
 
 // 약관 본문은 랜딩(ziper-landing)의 /terms/{service|privacy} 페이지에 있다. 가입 화면의 약관 보기와 같은 주소다.
@@ -24,7 +25,7 @@ export function MyScreen() {
   const selectTab = useTabNavigation();
   const { platform, status } = usePlatform();
   const { logout, pending: loggingOut } = useLogout();
-  const profile = useGetMyProfile({ query: { select: ({ data }) => data } });
+  const profile = useQuery(myProfileQuery);
   const me = profile.data;
 
   const [confirmLogout, setConfirmLogout] = useState(false);
