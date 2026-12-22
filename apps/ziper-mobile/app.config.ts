@@ -15,7 +15,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-build-properties',
       {
-        android: { extraMavenRepos: ['https://devrepo.kakao.com/nexus/content/groups/public/'] },
+        android: {
+          extraMavenRepos: ['https://devrepo.kakao.com/nexus/content/groups/public/'],
+          // x86 · x86_64 는 에뮬레이터용이라 뺀다. C++ 빌드가 4벌에서 2벌로 줄어 빌드가 빨라진다.
+          // Apple Silicon 맥의 에뮬레이터는 arm64 라 개발에도 지장이 없다.
+          buildArchs: ['armeabi-v7a', 'arm64-v8a'],
+        },
         // 개발 빌드의 네트워크 검사기가 카카오 SDK(Alamofire) 통신을 가로채면 iOS 앱이 죽는다.
         ios: { networkInspector: false },
       },
