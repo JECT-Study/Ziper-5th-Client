@@ -1,6 +1,7 @@
 import {
   BridgeError,
   providers,
+  sharedSession,
   type Provider,
   type Session,
   type WebAuthService,
@@ -51,6 +52,12 @@ export const webAuth: WebAuthService = {
       return { transactionId: crypto.getRandomValues(new Uint32Array(4)).join('-') };
     },
     async exchange({ handoffCode }) {
+      // restore 로 앱이 맡아 둔 Access Token 이 왔다. 로그인이 아니라 이어 쓰기라 백엔드를 부르지 않는다.
+      const shared = sharedSession.decode(handoffCode);
+      if (shared) {
+        startSession(shared);
+        return signedIn(shared);
+      }
       const { provider, token } = parseHandoff(handoffCode);
       const { data } = await loginWithOAuth(provider, { token });
       // 처음 온 사람은 아직 회원이 아니다. 약관 화면을 거쳐 가입한다.
@@ -68,9 +75,9 @@ export const webAuth: WebAuthService = {
       const accessToken = getAccessToken();
       return accessToken ? signedIn(accessToken) : null;
     },
-    // 세션은 WebView 의 쿠키(Refresh)와 메모리(Access)에 있다. 앱 쪽에 따로 보관할 것이 없다.
+    // Refresh 는 WebView 쿠키에 있다. 앱에는 다른 화면이 이어 쓸 Access Token 만 맡긴다.
     async nativeHandoff() {
-      return { handoffCode: 'web-session' };
+      return { handoffCode: sharedSession.encode(getAccessToken()) };
     },
     async logout() {
       startSession(null);

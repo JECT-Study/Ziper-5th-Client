@@ -42,15 +42,60 @@ let checked = false;
 let signedInUser: string | null = null;
 const userChangeListeners = new Set<() => void>();
 
+/** 다른 화면(웹뷰)과 Access Token 을 나눠 쓰는 곳. 앱에서는 네이티브가 메모리에 들고 있다. */
+export interface SessionShare {
+  /** 맡겨 둔 토큰. 없거나 받을 수 없으면 null. */
+  load(signal: AbortSignal): Promise<string | null>;
+  save(token: string | null): void;
+}
+let share: SessionShare | null = null;
+// 브릿지가 멈춰도 재발급으로 넘어가도록 짧게 기다린다.
+const SHARE_TIMEOUT_MS = 1_000;
+// 곧 만료될 토큰을 받으면 첫 요청이 401 로 한 번 더 돈다. 이만큼 남았으면 새로 발급받는다.
+const EXPIRY_MARGIN_MS = 30_000;
+
+/** 브릿지가 붙으면 등록하고, 떨어지면 null 로 푼다. */
+export function shareSession(next: SessionShare | null) {
+  share = next;
+}
+
 export const getAccessToken = () => accessToken;
 
-export function userIdOf(token: string): string | null {
+function claims(token: string): { sub?: unknown; exp?: unknown } | null {
   try {
     const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const sub = (JSON.parse(atob(payload)) as { sub?: unknown }).sub;
-    return sub == null ? null : String(sub);
+    return JSON.parse(atob(payload)) as { sub?: unknown; exp?: unknown };
   } catch {
     return null;
+  }
+}
+
+export function userIdOf(token: string): string | null {
+  const sub = claims(token)?.sub;
+  return sub == null ? null : String(sub);
+}
+
+function expiresSoon(token: string) {
+  const exp = claims(token)?.exp;
+  return typeof exp === 'number' && exp * 1000 - Date.now() < EXPIRY_MARGIN_MS;
+}
+
+/** 맡겨 둔 토큰 중 아직 쓸 수 있고 방금 거절된 것이 아닌 것. 못 받으면 재발급으로 넘어간다. */
+async function loadShared(rejected: string | null, signal: AbortSignal) {
+  if (!share) return null;
+  const wait = timeout(SHARE_TIMEOUT_MS);
+  const stop = AbortSignal.any([signal, wait.signal]);
+  // load 가 신호를 무시해도 기다림은 여기서 끊는다.
+  const stopped = new Promise<null>((resolve) =>
+    stop.addEventListener('abort', () => resolve(null), { once: true }),
+  );
+  try {
+    const token = await Promise.race([share.load(stop), stopped]);
+    return token && token !== rejected && !expiresSoon(token) ? token : null;
+  } catch {
+    return null;
+  } finally {
+    wait.clear();
   }
 }
 
@@ -63,6 +108,7 @@ export function onUserChange(listener: () => void) {
 export function startSession(token: string | null) {
   sessionRevision += 1;
   setAccessToken(token);
+  share?.save(token);
 }
 
 function setAccessToken(token: string | null) {
@@ -122,6 +168,13 @@ function refreshAccessToken() {
   const result = (async () => {
     const deadline = timeout(REISSUE_TIMEOUT_MS);
     try {
+      // 다른 화면이 이미 받아 둔 토큰이 있으면 재발급하지 않는다. Refresh Token 회전이 겹치는 것도 줄인다.
+      const shared = await loadShared(accessToken, deadline.signal);
+      if (revision !== sessionRevision) return false;
+      if (shared) {
+        setAccessToken(shared);
+        return true;
+      }
       const response = await send(
         '/api/v1/auth/reissue',
         { method: 'POST', signal: deadline.signal },
@@ -133,6 +186,7 @@ function refreshAccessToken() {
       const token = (body as { accessToken?: unknown } | null)?.accessToken;
       if (typeof token !== 'string' || !token.trim()) throw new Error('Invalid session response');
       setAccessToken(token);
+      share?.save(token);
       return true;
     } catch (error) {
       if (revision !== sessionRevision) return false;

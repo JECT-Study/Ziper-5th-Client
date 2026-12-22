@@ -263,3 +263,59 @@ it('detects an account switch after restoring the first session from a cookie', 
   startSession(userToken('2'));
   expect(listener).toHaveBeenCalledOnce();
 });
+
+const expiringToken = (sub: string, secondsLeft: number) =>
+  `x.${btoa(JSON.stringify({ sub, exp: Math.floor(Date.now() / 1000) + secondsLeft }))}.y`;
+
+it('opens a new screen with the token another screen left, without reissuing', async () => {
+  const { ensureSession, getAccessToken, shareSession } = await import('./http');
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal('fetch', fetch);
+  const shared = expiringToken('1', 3600);
+  const save = vi.fn();
+  shareSession({ load: async () => shared, save });
+  await expect(ensureSession()).resolves.toBe(true);
+  expect(getAccessToken()).toBe(shared);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('reissues and leaves the new token when the shared one was just rejected or nearly expired', async () => {
+  const { http, getAccessToken, shareSession, startSession } = await import('./http');
+  const rejected = expiringToken('1', 3600);
+  const renewed = expiringToken('1', 3600);
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(Response.json({ accessToken: renewed }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal('fetch', fetch);
+  const save = vi.fn();
+  shareSession({ load: async () => rejected, save });
+  startSession(rejected);
+  save.mockClear();
+  await http('/api/v1/boards');
+  expect(fetch.mock.calls[1][0]).toContain('/api/v1/auth/reissue');
+  expect(getAccessToken()).toBe(renewed);
+  expect(save).toHaveBeenCalledExactlyOnceWith(renewed);
+
+  vi.resetModules();
+  const fresh = await import('./http');
+  const reissue = vi.fn(async () => Response.json({ accessToken: renewed }));
+  vi.stubGlobal('fetch', reissue);
+  fresh.shareSession({ load: async () => expiringToken('1', 10), save: () => {} });
+  await expect(fresh.ensureSession()).resolves.toBe(true);
+  expect(reissue).toHaveBeenCalledOnce();
+});
+
+it('falls back to reissuing when the app does not answer', async () => {
+  const { ensureSession, shareSession } = await import('./http');
+  vi.useFakeTimers();
+  const fetch = vi.fn(async () => Response.json({ accessToken: userToken('1') }));
+  vi.stubGlobal('fetch', fetch);
+  shareSession({ load: () => new Promise(() => {}), save: () => {} });
+  const session = ensureSession();
+  await vi.advanceTimersByTimeAsync(1_000);
+  await expect(session).resolves.toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+});
