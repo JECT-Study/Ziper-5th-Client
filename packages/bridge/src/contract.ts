@@ -145,6 +145,26 @@ const historyInput = z.object({ depth: z.number().int().min(0).max(10000) }).str
 
 const adoptInput = z.object({ handoffCode: z.string().min(1).max(2048) }).strict();
 
+/**
+ * 웹뷰마다 메모리가 따로라, 새 화면이 열릴 때마다 Access Token 을 다시 발급받지 않도록 앱에 맡겨 둔다.
+ * adopt 로 맡기고 restore 로 받는다. Refresh Token 은 맡기지 않는다(웹뷰가 같이 쓰는 HttpOnly 쿠키에 있다).
+ */
+export const sharedSession = {
+  encode: (accessToken: string | null) => JSON.stringify({ accessToken }),
+  /** 이 형식이 아니면 undefined. 로그인 직후 adopt 처럼 토큰을 싣지 않은 값이 올 수 있다. */
+  decode(code: string | null): string | null | undefined {
+    if (code === null) return null;
+    try {
+      const { accessToken } = JSON.parse(code) as { accessToken?: unknown };
+      if (accessToken === null) return null;
+      if (typeof accessToken === 'string' && accessToken.length > 0) return accessToken;
+    } catch {
+      // 아래에서 형식이 아님으로 처리한다.
+    }
+    return undefined;
+  },
+};
+
 const done = z.object({ done: z.literal(true) });
 
 export const incomingShareEvent = 'ziper:incoming-share';

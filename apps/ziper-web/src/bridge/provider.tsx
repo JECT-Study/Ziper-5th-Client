@@ -10,10 +10,13 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { shareSession, type SessionShare } from '@ziper/api/http';
 import {
   appNavigateEvent,
   BridgeError,
+  capability,
   isInternalPath,
+  sharedSession,
   type Runtime,
   type RuntimeStatus,
   type WebAuthService,
@@ -54,6 +57,36 @@ const serverSnapshot = (): RuntimeStatus => 'initializing';
 const emptySubscribe = () => () => {};
 
 const reportError = (error: unknown) => console.error('Platform synchronization failed', error);
+
+// 화면마다 웹뷰가 따로 떠서, 새 웹뷰는 Access Token 없이 시작한다. 앱에 맡겨 둔 토큰을 받아 쓰고,
+// 새로 받은 토큰은 앱에 맡겨서 화면을 열 때마다 재발급하지 않게 한다.
+// 앱이 지금 보이는 화면에만 답하므로, 뒤에 깔린 화면의 요청은 실패하고 평소처럼 재발급한다.
+function nativeSessionShare(runtime: Runtime): SessionShare {
+  const native = async (cap: string, method: 'authGetWebSessionV1' | 'authAdoptWebSessionV1') => {
+    await runtime.initialize();
+    return runtime.status === 'native' && runtime.supports(cap, method);
+  };
+  return {
+    async load(signal) {
+      if (!(await native(capability.restore, 'authGetWebSessionV1'))) return null;
+      const transactionId = crypto.getRandomValues(new Uint32Array(4)).join('-');
+      const { handoffCode } = await runtime.invoke(
+        'authGetWebSessionV1',
+        { transactionId },
+        { signal },
+      );
+      return sharedSession.decode(handoffCode) ?? null;
+    },
+    save(token) {
+      void (async () => {
+        if (!(await native(capability.adopt, 'authAdoptWebSessionV1'))) return;
+        await runtime.invoke('authAdoptWebSessionV1', {
+          handoffCode: sharedSession.encode(token),
+        });
+      })().catch(() => {});
+    },
+  };
+}
 
 export function BridgeProvider({
   children,
@@ -114,6 +147,7 @@ export function BridgeProvider({
       });
       current.current = instance;
       setRuntime(next);
+      shareSession(nativeSessionShare(next));
       const onError = config?.onError ?? reportError;
       const sync = () => {
         void instance.syncHistory().catch(onError);
@@ -147,6 +181,7 @@ export function BridgeProvider({
         unbindHistory();
         unbindRuntime();
         if (current.current === instance) current.current = null;
+        shareSession(null);
         instance.dispose();
         sheets.dispose();
         next.dispose();
