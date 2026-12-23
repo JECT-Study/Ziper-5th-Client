@@ -16,8 +16,12 @@ export const page = style({
 export const purchasedPage = page;
 export const purchasedScroll = style({
   flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
   paddingBottom: 16, // Keep the final control clear of the raised add button.
 });
+// 빈 목록 안내는 정렬 칩 아래 남은 자리의 가운데에 둔다.
+export const purchasedEmpty = style({ flex: 1, justifyContent: 'center' });
 export const body = style({ display: 'grid', gap: 12, padding: 16 });
 globalStyle(`${body} p, ${body} h2`, { margin: 0 });
 export const footer = style({

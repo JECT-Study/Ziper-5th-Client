@@ -4,7 +4,7 @@ import { createWebNavigation } from './navigation';
 
 function fakeRouter() {
   const location = { pathname: '/', state: { __TSR_index: 0 } };
-  const router = { history: { location } } as unknown as AnyRouter;
+  const router = { history: { location, subscribe: () => () => {} } } as unknown as AnyRouter;
   const go = (pathname: string, index: number) => {
     location.pathname = pathname;
     location.state = { __TSR_index: index };
