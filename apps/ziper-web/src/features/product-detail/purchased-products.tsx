@@ -10,12 +10,14 @@ import {
   type Ref,
 } from 'react';
 import { Button } from '../../components';
+import { cx } from '../../components/cx';
 import { ProductCard, ProductCardSkeleton } from '../board/product-card';
 import type { ProductSort } from './product-sort';
 import { ProductSortChips } from './product-sort-chips';
 import { readErrorCode } from './product-errors';
 import { useProductPageFocus } from './use-product-page-focus';
 import * as boardStyles from '../board/board-detail.css';
+import { purchasedEmpty } from './product-detail.css';
 
 type AccessError = 'auth-required' | 'forbidden';
 
@@ -131,7 +133,12 @@ function PurchasedGrid({
           </div>
         ) : (
           !refreshing && (
-            <p className={boardStyles.status} role="status" ref={empty} tabIndex={-1}>
+            <p
+              className={cx(boardStyles.status, purchasedEmpty)}
+              role="status"
+              ref={empty}
+              tabIndex={-1}
+            >
               구매 완료한 상품이 없어요.
             </p>
           )

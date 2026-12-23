@@ -25,7 +25,9 @@ export function getRouter() {
   const router = createRouter({
     routeTree,
     context: { queryClient },
-    scrollRestoration: true,
+    // 확인 창·시트가 Back 으로 닫히게 쌓는 칸(use-back-layer)은 같은 화면이다.
+    // 새 화면처럼 맨 위로 올리면 시트가 뜰 때 뒤 화면이 튀므로, 그 칸으로 갈 때는 스크롤을 건드리지 않는다.
+    scrollRestoration: ({ location }) => !location.state.ziperLayer,
   });
   setupRouterSsrQueryIntegration({ router, queryClient });
   return router;
