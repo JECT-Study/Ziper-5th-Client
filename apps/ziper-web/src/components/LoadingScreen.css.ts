@@ -28,3 +28,11 @@ export const message = style({
   color: vars.color.text.default,
   textAlign: 'center',
 });
+
+export const description = style({
+  ...typography.body2Medium,
+  display: 'block',
+  position: 'absolute',
+  insetInline: vars.space[16],
+  marginTop: vars.space[8],
+});

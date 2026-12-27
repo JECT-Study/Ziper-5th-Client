@@ -3,7 +3,10 @@ import { isProductExtractionURL } from '@ziper/product-extraction/link';
 import { usePlatform } from '../../bridge/provider';
 import { ProductLoading, ProductSaveScreen } from './product-save-screen';
 
-type Props = Pick<Parameters<typeof ProductSaveScreen>[0], 'url' | 'onClose' | 'onOpenBoard'>;
+type Props = Pick<
+  Parameters<typeof ProductSaveScreen>[0],
+  'url' | 'onClose' | 'onOpenBoard' | 'onChangeLink'
+>;
 
 export function ConnectedProductSave(props: Props) {
   const { platform, status } = usePlatform();

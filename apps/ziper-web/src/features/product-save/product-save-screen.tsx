@@ -5,24 +5,15 @@ import {
   useGetBoards,
   type getBoardsResponse,
 } from '@ziper/api';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import accessory from '../../assets/product-save/accessory.png';
-import beauty from '../../assets/product-save/beauty.png';
-import pants from '../../assets/product-save/pants.png';
-import skirt from '../../assets/product-save/skirt.png';
-import tops from '../../assets/product-save/tops.png';
-import {
-  Button,
-  Checkbox,
-  Icon,
-  LoadingScreen,
-  SegmentedControl,
-  TextField,
-} from '../../components';
-import { productLimits, type FallbackIcon } from '@ziper/api/product-fields';
+import { useRef, useState, type ReactNode } from 'react';
+import { Button, Checkbox, Icon, LoadingScreen, TextField } from '../../components';
+import * as loading from '../../components/LoadingScreen.css';
+import * as textField from '../../components/TextField.css';
+import { productLimits } from '@ziper/api/product-fields';
 import { useForm, useStore } from '@tanstack/react-form';
 import * as v from 'valibot';
 import { boardNameSchema, normalizeBoardName } from '../board/board-name';
+import { CardImagePicker } from './card-image-picker';
 import { InlineEntry, useInlineEntryTrigger } from './inline-entry';
 import { ProductTagPicker } from './product-tag-picker';
 import { productFields, requiredImage } from './product-schema';
@@ -31,17 +22,6 @@ import { useSaveProduct, type CardImage, type ProductSaveResult } from './use-sa
 import { useLinkedImage } from './use-linked-image';
 import * as styles from './product-save.css';
 
-const templates: readonly { id: FallbackIcon; label: string; src: string }[] = [
-  { id: 'TOP', label: '상의', src: tops },
-  { id: 'PANTS', label: '하의', src: pants },
-  { id: 'SKIRT', label: '스커트', src: skirt },
-  { id: 'ACCESSORY', label: '패션잡화', src: accessory },
-  { id: 'BEAUTY', label: '뷰티', src: beauty },
-];
-const imageModes = [
-  { value: 'upload', label: '이미지 불러오기' },
-  { value: 'template', label: '도안 고르기' },
-] as const;
 const won = new Intl.NumberFormat('ko-KR');
 const saveSchema = v.object({ ...productFields, image: requiredImage<CardImage | null>() });
 
@@ -50,12 +30,20 @@ type ScreenProps = {
   extract?: ExtractProduct | null;
   onClose: () => void | Promise<unknown>;
   onOpenBoard: (boardId: number) => Promise<unknown>;
+  /** 공유로 열면 돌아갈 입력 화면이 없어 넘기지 않는다. */
+  onChangeLink?: () => void;
   entryMode?: 'auto' | 'manual' | 'web';
   initialDraft?: InitialDraft;
 };
 
-export function ProductLoading() {
-  return <LoadingScreen message="상품 정보를 불러오는 중이에요" cover />;
+export function ProductLoading({ extracting = false }: { extracting?: boolean }) {
+  return (
+    <LoadingScreen
+      message="상품 정보를 가져오고 있어요"
+      description={extracting ? '쇼핑몰과 대표 이미지, 상품명, 가격을 확인하고 있어요.' : undefined}
+      cover
+    />
+  );
 }
 
 function useClose(onClose: ScreenProps['onClose'], busy = false) {
@@ -81,18 +69,22 @@ function useClose(onClose: ScreenProps['onClose'], busy = false) {
 
 function DuplicateProduct({ onClose }: Pick<ScreenProps, 'onClose'>) {
   const { close, disabled, error } = useClose(onClose);
-  const message = error ?? '이미 저장한 상품입니다';
   return (
-    <button
-      type="button"
-      className={styles.notice}
-      onClick={close}
-      disabled={disabled}
-      aria-label={error ?? message + '. 닫기'}
-    >
+    <main className={styles.notice}>
+      <button
+        type="button"
+        className={styles.noticeClose}
+        aria-label="닫기"
+        disabled={disabled}
+        onClick={close}
+      >
+        <Icon name="xmark-line" />
+      </button>
       <Icon name="exclamation-circle-fill" size={48} className={styles.noticeIcon} />
-      <span role="alert">{message}</span>
-    </button>
+      <p className={loading.message} role="alert">
+        {error ?? '이미 저장한 상품입니다'}
+      </p>
+    </main>
   );
 }
 
@@ -157,7 +149,7 @@ export function ProductSaveScreen({
   const { onClose } = formProps;
   const { data, isPending, isLoadingError, refetch } = useProductLookup(url, extract, paused);
 
-  if (url && isPending) return <ProductLoading />;
+  if (url && isPending) return <ProductLoading extracting={formProps.entryMode === 'auto'} />;
   if (data?.status === 'duplicate') return <DuplicateProduct onClose={onClose} />;
   if (url && data?.status === 'ready')
     return <ProductForm {...formProps} lookup={data} sourceURL={url} />;
@@ -180,9 +172,17 @@ export function ProductSaveScreen({
   );
 }
 
-function SharedLink({ url }: { url: string }) {
+function FieldHeading({ title, count }: { title: string; count: number }) {
   return (
-    <TextField className={styles.linkField} variant="box" label="상품 링크" value={url} readOnly />
+    <div className={styles.fieldHeading}>
+      <p className={styles.label}>
+        {title}{' '}
+        <span className={styles.required} role="img" aria-label="필수">
+          *
+        </span>
+      </p>
+      <span>{count}개 선택됨</span>
+    </div>
   );
 }
 
@@ -191,6 +191,7 @@ function ProductForm({
   sourceURL,
   onClose,
   onOpenBoard,
+  onChangeLink,
   entryMode,
   initialDraft,
 }: Omit<ScreenProps, 'url'> & {
@@ -206,13 +207,8 @@ function ProductForm({
         ? '상품 정보를 자동으로 가져오지 못했어요. 직접 입력해서 저장할 수 있어요.'
         : entryMode === 'manual'
           ? '이 링크는 자동 입력을 지원하지 않아요. 직접 입력해서 저장할 수 있어요.'
-          : null;
-  const {
-    attempt,
-    status: imageStatus,
-    loading: loadingImage,
-    settle: settleImage,
-  } = useLinkedImage(linkedImage);
+          : undefined;
+  const linkedImageLoad = useLinkedImage(linkedImage);
   const [tagDraft, setTagDraft] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const loadedBoards = useGetBoards();
@@ -271,13 +267,16 @@ function ProductForm({
     },
   });
   const selectedImage = useStore(form.store, (state) => state.values.image);
+  const title = useStore(form.store, (state) => state.values.productTitle);
+  const price = useStore(form.store, (state) => state.values.price);
   const selectedTags = useStore(form.store, (state) => state.values.tags);
   const selectedBoards = useStore(form.store, (state) => state.values.boardIds);
   const [valid, saving] = useStore(form.store, (state) => [state.isValid, state.isSubmitting]);
-  const setImage = (next: CardImage | null) => form.setFieldValue('image', next);
-  const linkedImageSelected =
-    selectedImage?.kind === 'linked-product' && selectedImage.url === linkedImage;
-  const image = linkedImageSelected && imageStatus !== 'ready' ? null : selectedImage;
+  const setImage = (next: CardImage) => form.setFieldValue('image', next);
+  const image =
+    selectedImage?.kind === 'linked-product' && linkedImageLoad.status !== 'ready'
+      ? null
+      : selectedImage;
   const creatingBoard = createBoardMutation.isPending;
   const pending = saving ? 'save' : creatingBoard ? 'board' : null;
   const boardNames = typeof boards === 'string' ? [] : boards.map((board) => board.name);
@@ -366,57 +365,36 @@ function ProductForm({
         }}
       >
         <div className={styles.fields}>
-          <SharedLink url={url} />
-          {!product && manualHint && (
-            <p className={styles.feedback} role="status">
-              {manualHint}
-            </p>
-          )}
-          {product && (
-            <div className={styles.productCard}>
-              {linkedImage && imageStatus !== 'failed' && (
-                <img
-                  key={attempt}
-                  className={styles.productImage}
-                  src={linkedImage}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onLoad={() => settleImage(attempt, true)}
-                  onError={() => settleImage(attempt, false)}
-                />
-              )}
-              <div className={styles.productInfo}>
-                <p className={styles.feedback}>
-                  {loadingImage
-                    ? '상품 이미지를 불러오는 중이에요.'
-                    : product.name &&
-                        product.price !== null &&
-                        linkedImage &&
-                        imageStatus === 'ready'
-                      ? '자동으로 가져온 정보예요. 저장 전에 확인해 주세요.'
-                      : '일부 정보만 가져왔어요. 비어 있는 항목을 입력해 주세요.'}
-                </p>
-                {linkedImage && imageStatus === 'failed' && (
-                  <p className={styles.feedback}>
-                    상품 이미지를 불러오지 못했어요. 직접 추가해 주세요.
-                  </p>
-                )}
-                {linkedImage &&
-                  imageStatus === 'ready' &&
-                  (linkedImageSelected ? (
-                    <span className={styles.feedback}>상품 이미지 사용 중</span>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      size="small"
-                      onClick={() => setImage({ kind: 'linked-product', url: linkedImage })}
-                    >
-                      상품 이미지 사용
-                    </Button>
-                  ))}
-              </div>
-            </div>
-          )}
+          <TextField
+            className={styles.linkField}
+            variant="box"
+            label="상품 링크"
+            value={url}
+            readOnly
+            trailing={
+              onChangeLink && (
+                <button
+                  type="button"
+                  className={textField.action}
+                  aria-label="상품 링크 지우기"
+                  disabled={pending !== null}
+                  onClick={onChangeLink}
+                >
+                  <Icon name="xmark-circle-fill" />
+                </button>
+              )
+            }
+          />
+          <CardImagePicker
+            image={image}
+            setImage={setImage}
+            linkedURL={linkedImage}
+            linkedImage={linkedImageLoad}
+            shop={shop}
+            name={title}
+            price={price}
+            hint={product ? undefined : manualHint}
+          />
           <form.Field name="productTitle">
             {(field) => (
               <TextField
@@ -451,9 +429,8 @@ function ProductForm({
               />
             )}
           </form.Field>
-          <CardImagePicker image={image} setImage={setImage} />
           <section className={styles.group} aria-label="해시태그">
-            <p className={styles.label}>해시태그 (1개 이상)</p>
+            <FieldHeading title="해시태그" count={selectedTags.length} />
             <ProductTagPicker
               selected={selectedTags}
               onChange={(tags) => form.setFieldValue('tags', tags)}
@@ -461,6 +438,9 @@ function ProductForm({
               onDraftChange={setTagDraft}
               action="추가"
             />
+            {selectedTags.length === 0 && (
+              <p className={styles.hint}>저장하려면 해시태그를 1개 이상 선택해 주세요.</p>
+            )}
           </section>
           <form.Field name="memo">
             {(field) => (
@@ -475,7 +455,7 @@ function ProductForm({
             )}
           </form.Field>
           <section className={styles.group} aria-label="보드 선택">
-            <p className={styles.label}>보드 선택 (1개 이상)</p>
+            <FieldHeading title="보드 선택" count={selectedBoards.length} />
             <div className={styles.boardPanel}>
               {boards === 'loading' ? (
                 <p className={styles.feedback} role="status">
@@ -558,6 +538,9 @@ function ProductForm({
                 </>
               )}
             </div>
+            {selectedBoards.length === 0 && (
+              <p className={styles.hint}>저장하려면 보드를 1개 이상 선택해 주세요.</p>
+            )}
           </section>
         </div>
         <footer className={styles.footer}>
@@ -576,100 +559,5 @@ function ProductForm({
         </footer>
       </form>
     </ScreenShell>
-  );
-}
-
-function CardImagePicker({
-  image,
-  setImage,
-}: {
-  image: CardImage | null;
-  setImage: (value: CardImage | null) => void;
-}) {
-  const [mode, setMode] = useState<'upload' | 'template'>(
-    image?.kind === 'upload' ? 'upload' : 'template',
-  );
-  const previous = useRef<Partial<Record<typeof mode, CardImage | null>>>({});
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [previewURL, setPreviewURL] = useState<string | null>(null);
-  const [invalidImage, setInvalidImage] = useState(false);
-  const file = image?.kind === 'upload' ? image.file : null;
-  useEffect(() => {
-    if (!file) return;
-    const objectURL = URL.createObjectURL(file);
-    setPreviewURL(objectURL);
-    return () => URL.revokeObjectURL(objectURL);
-  }, [file]);
-  return (
-    <section className={styles.group} aria-label="카드 이미지">
-      <p className={styles.label}>카드 이미지 (필수)</p>
-      <SegmentedControl
-        className={styles.imageModes}
-        items={[...imageModes]}
-        value={mode}
-        onChange={(next) => {
-          if (next === mode) return;
-          previous.current[mode] = image;
-          setMode(next);
-          setImage(previous.current[next] ?? null);
-          setInvalidImage(false);
-        }}
-      />
-      {mode === 'template' ? (
-        <div className={styles.cardOptions}>
-          {templates.map((template) => (
-            <button
-              key={template.id}
-              type="button"
-              className={styles.cardOption}
-              aria-pressed={image?.kind === 'template' && image.id === template.id}
-              onClick={() => setImage({ kind: 'template', id: template.id })}
-            >
-              <img className={styles.template} src={template.src} alt="" />
-              {template.label}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <>
-          <input
-            type="file"
-            ref={fileInput}
-            hidden
-            aria-label="카드 이미지 파일"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              const next = event.currentTarget.files?.[0];
-              if (!next) return;
-              event.currentTarget.value = '';
-              if (
-                !['image/jpeg', 'image/png', 'image/webp'].includes(next.type) ||
-                next.size === 0 ||
-                next.size > 5 * 1024 * 1024
-              ) {
-                setInvalidImage(true);
-                return;
-              }
-              setInvalidImage(false);
-              setImage({ kind: 'upload', file: next });
-            }}
-          />
-          <Button size="medium" variant="secondary" onClick={() => fileInput.current?.click()}>
-            {file ? '이미지 변경' : '이미지 선택'}
-          </Button>
-          {file && previewURL && (
-            <div className={styles.uploadPreview}>
-              <img className={styles.productImage} src={previewURL} alt="카드 이미지 미리보기" />
-              <span className={styles.feedback}>{file.name}</span>
-            </div>
-          )}
-          {invalidImage && (
-            <p className={styles.error} role="alert">
-              5MB 이하의 JPG, PNG, WebP 이미지를 선택해 주세요.
-            </p>
-          )}
-        </>
-      )}
-    </section>
   );
 }

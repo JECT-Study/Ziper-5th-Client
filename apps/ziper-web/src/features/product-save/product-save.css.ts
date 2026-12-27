@@ -13,7 +13,20 @@ export const shell = style({
   backgroundColor: vars.color.background,
 });
 
-export const notice = style([loading.screen, loading.cover, loading.message, { border: 0 }]);
+export const notice = style([loading.screen, loading.cover]);
+export const noticeClose = style({
+  position: 'absolute',
+  top: 'max(0px, env(safe-area-inset-top, 0px) - 6px)',
+  right: 6,
+  display: 'grid',
+  placeItems: 'center',
+  width: 44,
+  height: 44,
+  padding: 0,
+  border: 0,
+  background: 'none',
+  color: vars.color.icon.strong,
+});
 export const noticeIcon = style({ color: vars.color.icon.disabled });
 
 export const header = style({
@@ -73,34 +86,78 @@ export const label = style({
 });
 
 export const group = style({ display: 'grid', gap: vars.space[8], minWidth: 0 });
+export const fieldHeading = style({
+  ...typography.subtitle1Semibold,
+  display: 'flex',
+  justifyContent: 'space-between',
+  color: vars.palette.lime700,
+});
+export const required = style({ color: vars.palette.lime700 });
+export const hint = style({
+  ...typography.body3Medium,
+  margin: 0,
+  color: vars.palette.gray600,
+});
 export const linkField = style({ minWidth: 0 });
 globalStyle(`${linkField} input`, { textOverflow: 'ellipsis' });
 // Keep iOS WebView from zooming the form when a user focuses a 14px input.
 globalStyle(`${shell} input:is([type="text"], [type="url"]):not([readonly])`, { fontSize: 16 });
 
+export const cardImage = style({ display: 'grid', gap: vars.space[12], minWidth: 0 });
 export const productCard = style({
-  minHeight: 105,
   backgroundColor: vars.palette.gray100,
   borderRadius: vars.radius.l,
   display: 'grid',
-  gridTemplateColumns: '81px minmax(0, 1fr)',
+  gridTemplateColumns: '81px minmax(0, 1fr) auto',
   gap: vars.space[14],
   alignItems: 'center',
   padding: vars.space[12],
 });
-
 export const productImage = style({
-  objectFit: 'cover',
-  width: 81,
+  position: 'relative',
   height: 81,
   borderRadius: vars.radius.m,
   backgroundColor: vars.palette.gray200,
+  overflow: 'hidden',
 });
-
+export const productPhoto = style({
+  position: 'absolute',
+  inset: 0,
+  width: '100%',
+  height: '100%',
+  objectFit: 'cover',
+});
 export const productInfo = style({
+  ...typography.caption2Medium,
   display: 'grid',
   gap: vars.space[2],
-  selectors: { '&:only-child': { gridColumn: '1 / -1' } },
+  color: vars.color.text.default,
+});
+export const productName = style({
+  ...typography.body3Medium,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+export const productPrice = style({ ...typography.title3Bold, color: vars.color.text.strong });
+export const imageActions = style({
+  display: 'grid',
+  justifyItems: 'end',
+  gap: vars.space[4],
+  marginLeft: -4,
+  '@media': { '(max-width: 359px)': { gridColumn: '1 / -1' } },
+});
+export const imageAction = style({
+  ...typography.body3Medium,
+  fontWeight: 400,
+  minHeight: 30,
+  padding: '0 7px',
+  border: `1px solid ${vars.color.border.subtle}`,
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.color.background,
+  color: vars.color.text.strong,
+  fontFamily: 'inherit',
+  whiteSpace: 'nowrap',
 });
 
 export const inline = style({
@@ -118,7 +175,11 @@ export const tags = style({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
-  gap: vars.space[6],
+  gap: vars.space[8],
+});
+export const tag = style({
+  background: vars.color.background,
+  boxShadow: `inset 0 0 0 1px ${vars.color.border.disabled}`,
 });
 export const customTag = style({ display: 'inline-flex', alignItems: 'center' });
 export const removeTag = style({
@@ -143,7 +204,7 @@ export const boardPanel = style({
   minWidth: 0,
 });
 export const boardList = style({
-  maxHeight: 170,
+  maxHeight: 220,
   overflowY: 'auto',
   scrollbarWidth: 'thin',
   listStyle: 'none',
@@ -151,7 +212,7 @@ export const boardList = style({
   margin: 0,
 });
 export const boardRow = style({ display: 'flex' });
-export const boardCheck = style({ position: 'relative', minHeight: 34, width: '100%' });
+export const boardCheck = style({ position: 'relative', minHeight: 44, width: '100%' });
 globalStyle(`${boardCheck} > span[aria-hidden]`, { width: 20, height: 20 });
 globalStyle(`${boardCheck} > span:last-child`, {
   flex: 1,
@@ -181,12 +242,24 @@ export const addBoard = style({
   ...typography.body2Medium,
 });
 
-export const imageModes = style({ width: '100%' });
-globalStyle(`${imageModes} > button`, { flex: 1 });
+export const imageHint = style({ display: 'flex', gap: vars.space[4] });
+export const imageHintIcon = style({ margin: '2px 0', color: vars.color.icon.default });
+export const imageHintTitle = style({
+  ...typography.subtitle1Semibold,
+  flex: 1,
+  margin: 0,
+  wordBreak: 'keep-all',
+  color: vars.color.text.strong,
+});
+export const imageHintText = style({
+  ...typography.body3Medium,
+  display: 'block',
+  color: vars.color.text.default,
+});
 
 export const cardOptions = style({
   display: 'flex',
-  gap: vars.space[4],
+  gap: vars.space[8],
   overflowX: 'auto',
   scrollbarWidth: 'thin',
   padding: 2,
@@ -197,7 +270,7 @@ export const cardOption = style({
   borderRadius: vars.radius.m,
   backgroundColor: vars.color.background,
   color: vars.color.text.default,
-  padding: vars.space[6],
+  padding: vars.space[8],
   display: 'grid',
   placeItems: 'center',
   gap: vars.space[4],
@@ -205,6 +278,7 @@ export const cardOption = style({
   '@media': { '(min-width: 480px)': { flex: '1 1 0', minWidth: 0 } },
   selectors: {
     '&[aria-pressed="true"]': {
+      borderColor: vars.palette.gray800,
       backgroundColor: vars.palette.gray800,
       color: vars.color.text.white,
     },
@@ -217,12 +291,16 @@ export const template = style({
   objectFit: 'contain',
   borderRadius: vars.radius.s,
 });
-export const uploadPreview = style({
-  display: 'flex',
-  alignItems: 'center',
-  gap: vars.space[12],
-  overflowWrap: 'anywhere',
-});
+export const upload = style([
+  template,
+  {
+    display: 'grid',
+    placeItems: 'center',
+    objectFit: 'cover',
+    backgroundColor: vars.palette.gray100,
+    color: vars.color.icon.default,
+  },
+]);
 
 export const feedback = style({
   margin: 0,

@@ -41,15 +41,14 @@ env:
       - tapOn: 상품 정보 입력하기
 # Capture the terminal form even when extraction failed. Allow rules, short-link, URL check and image deadlines.
 - extendedWaitUntil:
-    visible: '자동으로 가져온 정보예요.*|일부 정보만 가져왔어요.*|상품 정보를 (자동으로 가져오지|불러오지) 못했어요.*|지원하지 않는 상품 링크예요.*|이 링크는 자동 입력을 지원하지 않아요.*'
+    visible: '상품 사진|상품 사진을 불러오지 못했어요.*|상품 정보를 (자동으로 가져오지|불러오지) 못했어요.*|지원하지 않는 상품 링크예요.*|이 링크는 자동 입력을 지원하지 않아요.*'
     timeout: 32000
 - runFlow:
     when:
       true: ${SCREENSHOT_PATH}
     commands:
       - takeScreenshot: ${SCREENSHOT_PATH}
-- assertVisible: 자동으로 가져온 정보예요. 저장 전에 확인해 주세요.
-- assertVisible: 상품 이미지 사용 중
+- assertVisible: 상품 사진
 - runFlow:
     when:
       true: ${EXPECTED_PRICE}

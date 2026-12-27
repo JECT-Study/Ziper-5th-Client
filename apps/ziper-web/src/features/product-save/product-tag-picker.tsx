@@ -42,7 +42,12 @@ export function ProductTagPicker({ selected, onChange, draft, onDraftChange, act
         {options.map((tag) => {
           const checked = selected.includes(tag);
           const chip = (
-            <ChipFilter key={tag} selected={checked} onClick={() => select(tag, !checked)}>
+            <ChipFilter
+              className={checked ? undefined : styles.tag}
+              key={tag}
+              selected={checked}
+              onClick={() => select(tag, !checked)}
+            >
               {tag}
             </ChipFilter>
           );
