@@ -41,6 +41,13 @@ v1 입력은 엄격하게 고정한다. 새 입력 필드는 버전이나 기능
 - 초기 handshake와 포커스/변경 시의 `ziper:incoming-share` 이벤트로 조회한다. 이벤트, 라우트, WebView 주소에는 공유 URL을 싣지 않는다. 완료/취소 시 `shareDismissV1`은 해당 ID만 제거하며 재호출해도 안전하다.
 - 인박스는 최대 8건을 순서대로 유지하며 실행 중에만 유효하다. 아직 대기 중인 같은 URL은 합친다. 브라우저나 공유 미지원 네이티브에서는 읽기 결과가 없고, 이 계약이 서버 저장의 중복 방지를 대신하지 않는다.
 
+## 클립보드 링크
+
+- `platform.clipboard.readURL()`은 복사한 글에서 상품 링크만 읽는다. 링크가 없으면 `null`이다. 버튼은 `platform.clipboard.available()`이 참일 때만 보여 준다.
+- Android WebView는 웹의 클립보드 읽기를 막으므로 앱이 `clipboard.url.v1`로 대신 읽는다. iOS 앱과 브라우저는 웹이 직접 읽으며, iOS가 붙여넣기 메뉴를 띄우도록 누르는 즉시 호출해야 한다.
+- 클립보드에는 비밀번호나 인증번호가 있을 수 있다. 앱은 링크만 넘기고 읽은 글을 기록하지 않는다. 앱은 실제로 버튼을 눌렀는지 알 수 없으므로, 웹은 사용자가 누를 때만 호출한다.
+- 이 기능이 없는 이전 Android 앱에서는 읽을 방법이 없어 버튼을 숨긴다.
+
 ## 인증 연결
 
 - 웹 `BridgeProvider.config.auth`: `WebAuthService`의 웹 로그인 adapter와 `SessionClient`

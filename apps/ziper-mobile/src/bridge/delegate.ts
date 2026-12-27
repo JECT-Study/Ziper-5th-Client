@@ -16,6 +16,7 @@ export function createDelegate(
     navigationReplaceV1: (input) => invoke('navigationReplaceV1', input),
     navigationBackV1: () => invoke('navigationBackV1'),
     externalOpenV1: (input) => invoke('externalOpenV1', input),
+    clipboardReadURLV1: () => invoke('clipboardReadURLV1'),
     navigationSetWebHistoryV1: (input) => invoke('navigationSetWebHistoryV1', input),
     sheetActionsV1: (input) => invoke('sheetActionsV1', input),
     extractProductV1: (input) => invoke('extractProductV1', input),

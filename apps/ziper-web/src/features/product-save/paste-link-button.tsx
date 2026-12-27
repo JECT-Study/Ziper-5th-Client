@@ -1,16 +1,14 @@
 import { usePlatform } from '../../bridge/provider';
 import { showToast } from '../../components';
-import { webClipboard } from '../../platform/clipboard';
 import * as styles from './register-product.css';
 
 export function PasteLinkButton({ onPaste }: { onPaste: (url: string) => void }) {
-  const { status } = usePlatform();
-  // 서버 렌더링 결과와 맞춘다.
-  if (status === 'initializing' || !webClipboard.available()) return null;
+  const { platform } = usePlatform();
+  if (!platform.clipboard.available()) return null;
 
   async function paste() {
     try {
-      const url = await webClipboard.readURL();
+      const url = await platform.clipboard.readURL();
       if (url) onPaste(url);
       else showToast('복사한 상품 링크가 없어요');
     } catch {

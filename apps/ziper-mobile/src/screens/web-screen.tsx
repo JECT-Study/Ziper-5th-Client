@@ -47,6 +47,7 @@ import { useSplashDone } from './splash';
 import { WebLoadError } from './web-load-error';
 import { PooledWebView, useWebViewPool } from './webview-pool';
 import { useProductExtraction } from '../product-extraction/use-product-extraction';
+import { readClipboardURL } from '../share/clipboard';
 
 type WebScope = ReturnType<typeof createHandlers> & {
   uri: string;
@@ -207,6 +208,7 @@ export function WebScreen({
           openExternal: async (url) => {
             await Linking.openURL(url);
           },
+          readClipboardURL,
           sheets,
           extraction,
           shareInbox: share

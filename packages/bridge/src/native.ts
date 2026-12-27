@@ -33,6 +33,7 @@ export const nativeBridge = bridge({
     input: methods.externalOpenV1.input,
     output: resultSchema(methods.externalOpenV1.output),
   }),
+  clipboardReadURLV1: delegate({ output: resultSchema(methods.clipboardReadURLV1.output) }),
   navigationSetWebHistoryV1: delegate({
     input: methods.navigationSetWebHistoryV1.input,
     output: resultSchema(methods.navigationSetWebHistoryV1.output),

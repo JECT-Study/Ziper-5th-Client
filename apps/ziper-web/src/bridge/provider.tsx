@@ -30,6 +30,7 @@ import {
 import { createWebNavigation, setBackHeld } from '../platform/navigation';
 import { createWebSheets, type WebSheet } from '../platform/action-sheet';
 import { WebActionSheet } from '../platform/web-action-sheet';
+import { webClipboard } from '../platform/clipboard';
 import { openWebExternal } from '../platform/external';
 
 export interface BridgeProviderConfig {
@@ -45,6 +46,7 @@ type PublicPlatform = Pick<
   | 'sheets'
   | 'incomingShare'
   | 'external'
+  | 'clipboard'
   | 'extractProduct'
   | 'checkProductStatus'
   | 'ready'
@@ -125,6 +127,10 @@ export function BridgeProvider({
       },
       sheets: { actions: async (input) => get().sheets.actions(input) },
       external: { open: async (url) => get().external.open(url) },
+      clipboard: {
+        available: () => current.current?.clipboard.available() ?? false,
+        readURL: async () => get().clipboard.readURL(),
+      },
       extractProduct: async (input, signal) => get().extractProduct(input, signal),
       checkProductStatus: async (input, signal) => get().checkProductStatus(input, signal),
       ready: async () => get().ready(),
@@ -151,6 +157,7 @@ export function BridgeProvider({
         navigation: createWebNavigation(router),
         sheets,
         openExternal: openWebExternal,
+        clipboard: webClipboard,
       });
       current.current = instance;
       setRuntime(next);
