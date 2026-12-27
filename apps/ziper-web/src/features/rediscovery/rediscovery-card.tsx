@@ -17,11 +17,16 @@ function Progress({ position, total }: CardProgress) {
   const count = Math.min(total, MAX_SEGMENTS);
   const active = Math.ceil((position / total) * count);
   return (
-    <div className={styles.segments} role="img" aria-label={`${total}개 중 ${position}번째`}>
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={cx(styles.segment, i < active && styles.segmentActive)} />
-      ))}
-    </div>
+    <>
+      <span className={styles.shade.base} />
+      <span className={styles.shade.DELETE} />
+      <span className={styles.shade.KEEP} />
+      <div className={styles.segments} role="img" aria-label={`${total}개 중 ${position}번째`}>
+        {Array.from({ length: count }, (_, i) => (
+          <span key={i} className={cx(styles.segment, i < active && styles.segmentActive)} />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -32,8 +37,8 @@ export function RediscoveryCard({ card, ...progress }: RediscoveryCardProps) {
 
   return (
     <article className={styles.card} aria-label={card.productTitle}>
-      <Progress {...progress} />
       <div className={styles.media}>
+        <Progress {...progress} />
         {photo ? (
           <img
             key={photo}
@@ -65,8 +70,9 @@ export function RediscoveryCard({ card, ...progress }: RediscoveryCardProps) {
 export function RediscoveryCardSkeleton() {
   return (
     <div className={styles.card} aria-hidden>
-      <Progress position={0} total={5} />
-      <div className={styles.skeletonMedia} />
+      <div className={styles.skeletonMedia}>
+        <Progress position={0} total={5} />
+      </div>
       <div className={styles.info}>
         <div className={styles.skeletonLine.shop} />
         <div className={styles.skeletonLine.title} />

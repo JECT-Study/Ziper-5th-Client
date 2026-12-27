@@ -34,21 +34,33 @@ export const loading = style({
 });
 
 export const deck = style({
+  // 민 정도는 삭제 -1 ~ 유지 1.
+  vars: { '--swipe': '0', '--delete': '0', '--keep': '0', '--amount': '0' },
   position: 'relative',
   isolation: 'isolate',
   flex: 1,
   minHeight: 0,
   margin: `13px ${vars.space[16]} 0`,
+  // 카드 양옆 여백에서 시작한 터치도 받는다.
+  '::before': { content: '', position: 'absolute', inset: `0 calc(-1 * ${vars.space[16]})` },
 });
 
-// 마지막 카드가 나가는 동안 완료 화면 위에 같은 크기(버튼 줄 87px 제외)로 남는다.
-export const deckDone = style({
+// 마지막 카드가 나가는 동안 완료 화면 위에 남는다.
+export const deckDone = style({ position: 'absolute', inset: 0, pointerEvents: 'none' });
+
+// 끄는 동안에는 손가락을 바로 따라간다.
+const layer = style({
+  vars: {
+    '--delete': 'max(0, -1 * var(--swipe))',
+    '--keep': 'max(0, var(--swipe))',
+    '--amount': 'calc(var(--delete) + var(--keep))',
+  },
   position: 'absolute',
-  inset: '0 0 87px',
-  pointerEvents: 'none',
+  inset: 0,
+  transition: 'transform 240ms ease-out, opacity 240ms ease-out',
+  selectors: { [`${deck}[data-dragging] &`]: { transition: 'none' } },
+  '@media': { [REDUCED_MOTION]: { transition: 'none' } },
 });
-
-const layer = style({ position: 'absolute', inset: 0 });
 
 // 카드를 잡은 동안 브라우저가 스크롤하지 않게 한다.
 export const topCard = style([
@@ -56,16 +68,22 @@ export const topCard = style([
   {
     zIndex: 2,
     touchAction: 'none',
-    transition: 'transform 240ms ease-out',
-    '@media': { [REDUCED_MOTION]: { transition: 'none' } },
   },
 ]);
-const restore = keyframes({ from: { transform: 'translateX(-120vw) rotate(-11deg)' } });
+const restore = keyframes({ from: { transform: 'var(--from)' } });
 export const restoredCard = style({
   animation: `${restore} 320ms ease-out`,
   '@media': { [REDUCED_MOTION]: { animation: 'none' } },
 });
-export const nextCard = style([layer, { zIndex: 1 }]);
+export const nextCard = style([
+  layer,
+  {
+    zIndex: 1,
+    // 줄어든 높이의 절반(2.9%)만큼 더 내려 아래쪽이 12px 보이게 한다.
+    transform:
+      'translateY(calc((12px + 2.9%) * (1 - var(--amount)))) scale(calc(0.942 + 0.058 * var(--amount)))',
+  },
+]);
 
 const leave = keyframes({
   from: { transform: 'var(--from)' },
@@ -76,13 +94,57 @@ export const exitingCard = style([
   {
     zIndex: 3,
     pointerEvents: 'none',
+    bottom: 'auto',
     animation: `${leave} var(--duration) ease-out forwards`,
     // 끝났다는 이벤트로 카드를 지우므로 애니메이션을 없애지 않고 짧게 둔다.
     '@media': { [REDUCED_MOTION]: { animationDuration: '1ms' } },
   },
 ]);
 
+// 버튼으로 처리하면 띠가 다 나온 자리를 지나 나간다.
+const throwOut = keyframes({
+  '35%': { transform: 'var(--armed)', animationTimingFunction: 'ease-in' },
+  to: { transform: 'var(--to)' },
+});
+export const thrownCard = style({ animationName: throwOut });
+
+const sides = {
+  DELETE: { amount: 'var(--delete)', color: vars.color.status.negative },
+  KEEP: { amount: 'var(--keep)', color: vars.palette.lime500 },
+};
+// 밀면 띠와 맞닿는 위쪽 모서리가 펴진다.
+const swipedRadius = `calc(${vars.radius.l} * (1 - var(--amount))) calc(${vars.radius.l} * (1 - var(--amount))) ${vars.radius.l} ${vars.radius.l}`;
+const rise = keyframes({ from: { transform: 'none', opacity: 0 } });
+export const band = styleVariants(sides, ({ amount, color }) => [
+  layer,
+  {
+    bottom: 'auto',
+    height: 46,
+    paddingTop: vars.space[4],
+    borderRadius: `${vars.radius.l} ${vars.radius.l} 0 0`,
+    backgroundColor: color,
+    color: vars.color.text.white,
+    ...typography.subtitle1Bold,
+    textAlign: 'center',
+    opacity: `calc(8 * ${amount})`,
+    transform: `translateY(calc(-30px * ${amount}))`,
+    selectors: {
+      [`${thrownCard} > &`]: { animation: `${rise} calc(var(--duration) * 0.35) ease` },
+    },
+  },
+]);
+export const edge = styleVariants(sides, ({ amount, color }) => [
+  layer,
+  {
+    border: `2px solid ${color}`,
+    borderRadius: swipedRadius,
+    opacity: amount,
+    pointerEvents: 'none',
+  },
+]);
+
 export const card = style({
+  position: 'relative', // 띠를 가린다.
   width: '100%',
   height: '100%',
   display: 'flex',
@@ -93,13 +155,48 @@ export const card = style({
   border: `1px solid ${vars.color.border.subtle}`,
   borderRadius: vars.radius.l,
   backgroundColor: vars.palette.gray100,
+  transition: 'background-color 240ms ease-out, border-color 240ms ease-out',
+  '@media': { [REDUCED_MOTION]: { transition: 'none' } },
+  selectors: {
+    [`${topCard} > &, ${exitingCard} > &`]: { borderRadius: swipedRadius },
+    [`${nextCard} > &`]: {
+      backgroundColor: `color-mix(in srgb, ${vars.palette.gray100} calc(100% * var(--amount)), ${vars.palette.gray200})`,
+      borderColor: `color-mix(in srgb, ${vars.color.border.subtle} calc(100% * var(--amount)), ${vars.palette.gray300})`,
+    },
+    [`${deck}[data-dragging] &`]: { transition: 'none' },
+  },
 });
 
+const shadeTop = style({
+  position: 'absolute',
+  zIndex: 1,
+  inset: '0 0 auto',
+  height: 86,
+  pointerEvents: 'none',
+  transition: 'opacity 240ms ease-out',
+  selectors: { [`${deck}[data-dragging] &`]: { transition: 'none' } },
+  '@media': { [REDUCED_MOTION]: { transition: 'none' } },
+});
+export const shade = styleVariants(
+  {
+    base: { amount: 'calc(1 - var(--amount))', color: '#00000033' },
+    DELETE: { amount: 'var(--delete)', color: '#d82c3b52' },
+    KEEP: { amount: 'var(--keep)', color: '#5cd10052' },
+  },
+  ({ amount, color }) => [
+    shadeTop,
+    { background: `linear-gradient(${color}, transparent)`, opacity: amount },
+  ],
+);
+
 export const segments = style({
-  flexShrink: 0,
+  position: 'absolute',
+  zIndex: 1,
+  inset: '0 0 auto',
   display: 'flex',
   gap: vars.space[4],
-  marginBottom: vars.space[8],
+  padding: '13px 19px',
+  pointerEvents: 'none',
 });
 
 export const segment = style({
@@ -107,9 +204,10 @@ export const segment = style({
   height: 3,
   borderRadius: 1.5,
   backgroundColor: vars.palette.gray300,
+  opacity: 0.6,
 });
 
-export const segmentActive = style({ backgroundColor: vars.palette.lime500 });
+export const segmentActive = style({ backgroundColor: vars.color.background, opacity: 1 });
 
 export const media = style({
   position: 'relative',
@@ -214,29 +312,37 @@ export const deleteAction = style([
   { selectors: { '&&:not(:disabled)': { color: vars.color.accent.red } } },
 ]);
 
-export const snackbar = style({
+export const undoSlot = style({
+  position: 'relative',
+  flexShrink: 0,
+  height: 23,
+  transition: 'height 240ms ease-out',
+  '@media': { [REDUCED_MOTION]: { transition: 'none' } },
+});
+
+export const undoToast = style({
   position: 'absolute',
-  left: '50%',
-  bottom: `calc(100% - ${vars.space[16]})`,
-  transform: 'translateX(-50%)',
-  display: 'flex',
-  alignItems: 'center',
-  paddingLeft: vars.space[12],
-  border: `1px solid ${vars.color.border.subtle}`,
+  bottom: 0,
+  left: 0,
+  right: 0,
+  width: 'fit-content',
+  margin: '0 auto',
+  padding: vars.space[12],
   borderRadius: vars.radius.s,
   backgroundColor: vars.palette.gray900,
   color: vars.color.text.white,
   ...typography.body2Medium,
   whiteSpace: 'nowrap',
 });
-
 export const undoButton = style({
-  padding: `11px ${vars.space[12]} 11px ${vars.space[10]}`,
+  display: 'flex',
+  gap: vars.space[12],
+  margin: `calc(-1 * ${vars.space[12]})`,
+  padding: vars.space[12],
   border: 'none',
   background: 'none',
-  color: vars.color.text.brand,
-  fontFamily: 'inherit',
-  ...typography.body2Medium,
+  color: 'inherit',
+  font: 'inherit',
 });
 
 export const result = style({

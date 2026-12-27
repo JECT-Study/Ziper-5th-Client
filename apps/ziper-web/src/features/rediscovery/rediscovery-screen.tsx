@@ -2,7 +2,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { getApplyRediscoveryActionMutationKey, useGetRediscoveryCards } from '@ziper/api';
 import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@ziper/api/schemas';
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import completeCheck from '../../assets/rediscovery/complete-check.svg';
 import { usePlatform } from '../../bridge/provider';
 import { BottomNavigation, Button, HeaderSub } from '../../components';
@@ -11,8 +11,9 @@ import { trackRediscoveryView } from '../../shared/analytics';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { RediscoveryCardSkeleton } from './rediscovery-card';
 import { RediscoveryResult, SessionReport } from './rediscovery-result';
-import { SwipeDeck, useCardExits } from './swipe-deck';
+import { SwipeDeck, useCardExits, type Release } from './swipe-deck';
 import { GUIDE_HIDDEN, SwipeGuide } from './swipe-guide';
+import { UndoSlot } from './undo-slot';
 import { useRediscoverySession } from './use-rediscovery-session';
 import * as styles from './rediscovery.css';
 
@@ -68,6 +69,7 @@ export function RediscoveryScreen() {
           <div className={styles.deck}>
             <RediscoveryCardSkeleton />
           </div>
+          <div className={styles.undoSlot} />
           <Actions />
         </div>
       )}
@@ -87,6 +89,7 @@ export function RediscoveryScreen() {
 function Session({ cards }: { cards: readonly RediscoveryCardResponse[] }) {
   const selectTab = useTabNavigation();
   const session = useRediscoverySession(cards);
+  const deck = useRef<HTMLDivElement>(null);
   const progress = { position: session.index + 1, total: session.total };
   const { exits, addExit, removeExit } = useCardExits();
   const [guide, setGuide] = useState<'open' | 'closing' | 'closed'>(() =>
@@ -95,10 +98,11 @@ function Session({ cards }: { cards: readonly RediscoveryCardResponse[] }) {
 
   const closeGuide = useCallback(() => setGuide('closing'), []);
 
-  function decide(action: RediscoveryActionRequestAction, from = { x: 0, y: 0 }, speed = 0) {
+  function decide(action: RediscoveryActionRequestAction, release?: Release) {
     const { card } = session;
+    const height = deck.current?.offsetHeight ?? 0;
     if (!card || !session.decide(action)) return;
-    addExit({ card, progress, action, from, speed });
+    addExit({ card, progress, action, height, release });
   }
 
   return (
@@ -117,6 +121,7 @@ function Session({ cards }: { cards: readonly RediscoveryCardResponse[] }) {
         </RediscoveryResult>
       )}
       <SwipeDeck
+        ref={deck}
         card={session.card}
         next={session.next}
         progress={progress}
@@ -129,16 +134,10 @@ function Session({ cards }: { cards: readonly RediscoveryCardResponse[] }) {
         {guide === 'open' && <SwipeGuide onClose={closeGuide} />}
       </AnimatePresence>
       {!session.finished && (
-        <Actions aboveGuide={guide !== 'closed'} onDecide={decide}>
-          {session.pending && (
-            <div key={session.pending.card.cardId} className={styles.snackbar} role="status">
-              <span>{session.pending.card.savedBoardCount}개 보드에서 삭제했어요</span>
-              <button type="button" className={styles.undoButton} onClick={session.undo}>
-                되돌리기
-              </button>
-            </div>
-          )}
-        </Actions>
+        <>
+          <UndoSlot pending={session.pending} restored={session.restored} onUndo={session.undo} />
+          <Actions aboveGuide={guide !== 'closed'} onDecide={decide} />
+        </>
       )}
     </div>
   );
@@ -147,14 +146,12 @@ function Session({ cards }: { cards: readonly RediscoveryCardResponse[] }) {
 type ActionsProps = {
   aboveGuide?: boolean;
   onDecide?: (action: RediscoveryActionRequestAction) => void;
-  children?: ReactNode;
 };
 
-function Actions({ aboveGuide, onDecide, children }: ActionsProps) {
+function Actions({ aboveGuide, onDecide }: ActionsProps) {
   const disabled = !onDecide;
   return (
     <div className={cx(styles.actions, aboveGuide && styles.actionsAboveGuide)}>
-      {children}
       <Button
         variant="secondary"
         className={styles.deleteAction}
