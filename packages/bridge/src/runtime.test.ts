@@ -166,6 +166,42 @@ describe('external links', () => {
   });
 });
 
+describe('clipboard links', () => {
+  const link = 'https://shop.example/item';
+  const reader = () => ({ available: () => true, readURL: vi.fn(async () => link) });
+  it('reads through a supporting app, never the WebView', async () => {
+    const { calls } = host({
+      reply: (method) => (method === 'clipboardReadURLV1' ? success({ url: link }) : undefined),
+    });
+    const clipboard = reader();
+    const runtime = makeRuntime();
+    const platform = createPlatform(runtime, { ...webServices(), clipboard });
+    await runtime.initialize();
+    expect(platform.clipboard.available()).toBe(true);
+    await expect(platform.clipboard.readURL()).resolves.toBe(link);
+    expect(calls.filter((call) => call.method === 'clipboardReadURLV1')).toHaveLength(1);
+    expect(clipboard.readURL).not.toHaveBeenCalled();
+  });
+  it('starts the web read inside the tap when the app has no reader', async () => {
+    host({ capabilities: [] });
+    const clipboard = reader();
+    const runtime = makeRuntime();
+    const platform = createPlatform(runtime, { ...webServices(), clipboard });
+    await runtime.initialize();
+    const pending = platform.clipboard.readURL();
+    expect(clipboard.readURL).toHaveBeenCalledOnce();
+    await expect(pending).resolves.toBe(link);
+  });
+  it('is unavailable without either reader', async () => {
+    host({ capabilities: [] });
+    const runtime = makeRuntime();
+    const platform = createPlatform(runtime, webServices());
+    await runtime.initialize();
+    expect(platform.clipboard.available()).toBe(false);
+    await expect(platform.clipboard.readURL()).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+  });
+});
+
 describe('production runtime', () => {
   it('generates native operation IDs without the secure-context-only randomUUID API', async () => {
     const uuid = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {

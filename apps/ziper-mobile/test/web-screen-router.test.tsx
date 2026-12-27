@@ -29,6 +29,8 @@ vi.mock('expo-sharing', () => ({
   clearSharedPayloads: sharing.clear,
 }));
 
+vi.mock('expo-clipboard', () => ({ getStringAsync: async () => '공유 https://shop.example/item' }));
+
 const mockWebView = vi.hoisted(() => ({ delegate: null as BridgeDelegate<NativeBridge> | null }));
 vi.mock('../src/bridge/webview', async () => {
   const { Text } = await import('react-native');
@@ -121,6 +123,16 @@ it('opens an external product through the real screen delegate without navigatin
   expect(open).toHaveBeenCalledExactlyOnceWith(input.url);
   expect(rendered.getPathname()).toBe('/');
   open.mockRestore();
+});
+it('reads a copied link for the web page only on Android', async () => {
+  await renderRouter(routes);
+  await act(async () => {
+    expect(await mockWebView.delegate!.clipboardReadURLV1()).toEqual(
+      Platform.OS === 'android'
+        ? success({ url: 'https://shop.example/item' })
+        : { ok: false, error: { code: 'UNSUPPORTED' } },
+    );
+  });
 });
 it('reads a warm Expo share from the Linking wake signal', async () => {
   await renderRouter(routes);

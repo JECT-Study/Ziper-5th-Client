@@ -29,6 +29,7 @@ export type HostServices = Readonly<{
   navigate: (kind: 'push' | 'replace', path: string) => void;
   back: () => boolean;
   openExternal?: (url: string) => Promise<void>;
+  readClipboardURL?: () => Promise<string | null>;
   setDepth: (depth: number) => void;
   /** 웹이 첫 화면을 다 그렸다. 앱 스플래시를 걷는다. */
   ready: () => void;
@@ -163,6 +164,18 @@ const features: readonly Feature[] = [
             return success({ done: true });
           }),
         capability.external,
+      ],
+    },
+  },
+  {
+    available: (host) => Boolean(host.readClipboardURL),
+    methods: {
+      clipboardReadURLV1: [
+        async (_, scope) => {
+          const url = await scope.host.readClipboardURL!();
+          return scope.live() ? success({ url }) : failure('PERMISSION_DENIED');
+        },
+        capability.clipboard,
       ],
     },
   },

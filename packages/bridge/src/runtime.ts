@@ -504,6 +504,21 @@ export function createPlatform(runtime: Runtime, web: WebServices) {
         await native(capability.external, 'externalOpenV1', input);
       },
     },
+    clipboard: {
+      available: () =>
+        runtime.supports(capability.clipboard, 'clipboardReadURLV1') ||
+        (web.clipboard?.available() ?? false),
+      async readURL(): Promise<string | null> {
+        check();
+        if (runtime.supports(capability.clipboard, 'clipboardReadURLV1'))
+          return (await native(capability.clipboard, 'clipboardReadURLV1', undefined)).url;
+        // iOS only shows its paste menu when the read starts inside the tap.
+        if (!web.clipboard?.available()) throw new BridgeError('UNSUPPORTED');
+        const url = await web.clipboard.readURL();
+        check();
+        return url;
+      },
+    },
     extractProduct: (input: Input<'extractProductV1'>, signal: AbortSignal) =>
       readShop(capability.productExtraction, 'extractProductV1', input, signal),
     checkProductStatus: (input: Input<'checkProductStatusV1'>, signal: AbortSignal) =>

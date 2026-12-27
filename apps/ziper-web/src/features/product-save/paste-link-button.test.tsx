@@ -6,8 +6,7 @@ import { PasteLinkButton } from './paste-link-button';
 
 const clipboard = vi.hoisted(() => ({ available: vi.fn(), readURL: vi.fn() }));
 const showToast = vi.hoisted(() => vi.fn());
-vi.mock('../../bridge/provider', () => ({ usePlatform: () => ({ status: 'native' }) }));
-vi.mock('../../platform/clipboard', () => ({ webClipboard: clipboard }));
+vi.mock('../../bridge/provider', () => ({ usePlatform: () => ({ platform: { clipboard } }) }));
 vi.mock('../../components', () => ({ showToast }));
 
 beforeEach(() => {

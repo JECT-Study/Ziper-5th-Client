@@ -93,6 +93,36 @@ describe('external links', () => {
     expect(openExternal).toHaveBeenCalledOnce();
   });
 });
+describe('clipboard links', () => {
+  it('advertises only a configured reader and returns nothing but a link', async () => {
+    const { host, handler } = fixture();
+    expect(bridgeInfo(host).capabilities).not.toContain(capability.clipboard);
+    const readClipboardURL = vi.fn(async (): Promise<string | null> => 'https://shop.example/item');
+    Object.assign(host, { readClipboardURL });
+    expect(bridgeInfo(host).capabilities).toContain(capability.clipboard);
+    expect(await handler.invoke('clipboardReadURLV1')).toEqual(
+      success({ url: 'https://shop.example/item' }),
+    );
+    readClipboardURL.mockResolvedValueOnce('secret text');
+    expect(await handler.invoke('clipboardReadURLV1')).toMatchObject({
+      ok: false,
+      error: { code: 'INTERNAL' },
+    });
+  });
+  it('drops a link read after the screen is hidden', async () => {
+    const { host, handler, deactivate } = fixture();
+    Object.assign(host, {
+      readClipboardURL: async () => {
+        deactivate();
+        return 'https://shop.example/item';
+      },
+    });
+    expect(await handler.invoke('clipboardReadURLV1')).toMatchObject({
+      ok: false,
+      error: { code: 'PERMISSION_DENIED' },
+    });
+  });
+});
 const unsupported = { ok: false, error: { code: 'UNSUPPORTED' } };
 describe('strict contract and unsupported guards (real shared schemas)', () => {
   it('takes zero arguments for no-input RPC, not null or undefined workaround arguments', () => {

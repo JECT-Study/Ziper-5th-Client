@@ -23,6 +23,7 @@ export const capability = {
   sheet: 'sheet.actions.v1',
   incomingShare: 'share.incoming.v1',
   external: 'external.open.v1',
+  clipboard: 'clipboard.url.v1',
   productExtraction: 'product.extract.v1',
   productStatus: 'product.status.v1',
   ready: 'app.ready.v1',
@@ -197,6 +198,10 @@ export const methods = {
     input: z.object({ url: z.string().refine(isShareURL), operationId: idSchema }).strict(),
     output: done,
   },
+  clipboardReadURLV1: {
+    input: z.undefined(),
+    output: z.object({ url: z.string().refine(isShareURL).nullable() }),
+  },
   extractProductV1: {
     input: productExtractionRules
       .extend({
@@ -274,6 +279,7 @@ export interface WebNavigation {
 export interface WebServices {
   auth?: WebAuthService;
   openExternal?: (url: string) => Promise<void>;
+  clipboard?: { available(): boolean; readURL(): Promise<string | null> };
   navigation: WebNavigation;
   sheets: {
     actions(input: SheetInput, signal?: AbortSignal): Promise<SheetResult>;

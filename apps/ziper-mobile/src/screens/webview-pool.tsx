@@ -23,6 +23,7 @@ import { useMobileServices } from '../bridge/services';
 import { SheetSessions } from '../bridge/sheets';
 import { WebView } from '../bridge/webview';
 import { secureWebViewProps } from '../bridge/webview-props';
+import { readClipboardURL } from '../share/clipboard';
 
 // 새 화면을 열 때마다 웹뷰가 사이트(JS·하이드레이션)를 처음부터 켜느라 오래 걸린다.
 // 그래서 사이트를 켜 둔 대기 웹뷰 한 장을 스택 뒤에 띄워 두고, 화면이 열리면 네이티브 뷰째로
@@ -138,6 +139,7 @@ export function WebViewPool({ children }: { children: ReactNode }) {
         navigate: () => {},
         back: () => false,
         openExternal: async () => {},
+        readClipboardURL,
         setDepth: () => {},
         ready: () => {
           const instance = instances.current.find((item) => item.id === id);
