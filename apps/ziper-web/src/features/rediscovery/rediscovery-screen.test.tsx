@@ -15,17 +15,15 @@ import { server } from '../../test/server';
 import { button, click, render } from '../../test/dom';
 import { createTestQueryClient } from '../../test/query';
 import { RediscoveryScreen } from './rediscovery-screen';
-import { loadGuideSeen, saveGuideSeen } from './swipe-guide';
+import { GUIDE_HIDDEN } from './swipe-guide';
 
 const selectTab = vi.hoisted(() => vi.fn());
-const navigate = vi.hoisted(() => vi.fn());
 const trackView = vi.hoisted(() => vi.fn());
 const trackSwipe = vi.hoisted(() => vi.fn());
 vi.mock('../../shared/analytics', () => ({
   trackRediscoveryView: trackView,
   trackRediscoverySwipe: trackSwipe,
 }));
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 vi.mock('../../shared/use-tab-navigation', () => ({ useTabNavigation: () => selectTab }));
 vi.mock('../../bridge/provider', () => ({
   usePlatform: () => ({ status: 'ready', platform: { navigation: { push: vi.fn() } } }),
@@ -63,7 +61,7 @@ beforeEach(() => {
   startSession('token');
   vi.clearAllMocks();
   localStorage.clear();
-  saveGuideSeen();
+  localStorage.setItem(GUIDE_HIDDEN, '1');
   actions = [];
   reports = [];
   reply = undefined;
@@ -235,30 +233,25 @@ it('sends the waiting decision when the app goes to the background', async () =>
   await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
 });
 
-it('opens the purchased list and resumes from the next card an hour later', async () => {
-  const client = createTestQueryClient();
-  await open(client);
-  await click('삭제');
+it('moves on right after a purchase and reports it with the rest', async () => {
+  const release = holdReply();
+  await open();
   await click('구매 완료');
-  await vi.waitFor(() =>
-    expect(navigate).toHaveBeenCalledWith(
-      expect.objectContaining({ to: '/boards/purchased', state: { fromRediscovery: true } }),
-    ),
-  );
-  await render(<p>구매 완료 목록</p>, client);
-  await wait(3_600_000);
-  await render(<RediscoveryScreen />, client);
-  expect(text()).toContain('2개 처리 · 구매 1 / 유지 0 / 삭제 1');
+  expect(progress()).toBe('2개 중 2번째');
+  await click('유지');
+  release();
   await vi.waitFor(() =>
     expect(reports).toEqual([
       {
         items: [
-          { cardId: 1, action: 'DELETE' },
-          { cardId: 2, action: 'PURCHASE' },
+          { cardId: 1, action: 'PURCHASE' },
+          { cardId: 2, action: 'KEEP' },
         ],
       },
     ]),
   );
+  expect(text()).toContain('2개 처리구매 1유지 1삭제 0');
+  expect(text()).not.toContain('휴지통');
 });
 
 it.each(['삭제', '구매 완료'])('sends the last card right away: %s', async (label) => {
@@ -267,18 +260,6 @@ it.each(['삭제', '구매 완료'])('sends the last card right away: %s', async
   await click(label);
   expect(text()).not.toContain('되돌리기');
   await vi.waitFor(() => expect(actions).toHaveLength(2));
-});
-
-it('starts over on another day', async () => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 1, 9) });
-  const client = createTestQueryClient();
-  await open(client);
-  await click('구매 완료');
-  await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
-  await render(<p>구매 완료 목록</p>, client);
-  vi.setSystemTime(new Date(2026, 10, 2, 9));
-  await render(<RediscoveryScreen />, client);
-  await vi.waitFor(() => expect(progress()).toBe('2개 중 1번째'));
 });
 
 it.each(['삭제', '구매 완료'])('handles a card once when %s is pressed twice', async (label) => {
@@ -291,13 +272,14 @@ it.each(['삭제', '구매 완료'])('handles a card once when %s is pressed twi
   await vi.waitFor(() => expect(actions).toHaveLength(1));
 });
 
-it('stays on the session when a purchase is rejected', async () => {
+it('leaves a rejected purchase out of the result', async () => {
   reject();
   await open();
   await click('구매 완료');
   await vi.waitFor(() => expect(progress()).toBe('2개 중 2번째'));
   expect(showToast).toHaveBeenCalledWith('이미 정리된 상품이에요');
-  expect(navigate).not.toHaveBeenCalled();
+  await click('구매 완료');
+  await vi.waitFor(() => expect(text()).toContain('0개 처리'));
 });
 
 it('reports the session once every decision has been sent', async () => {
@@ -305,8 +287,9 @@ it('reports the session once every decision has been sent', async () => {
   await click('삭제');
   await click('유지');
   expect(text()).toContain('오늘의 위시 정리를 마쳤어요');
-  expect(text()).toContain('2개 처리 · 구매 0 / 유지 1 / 삭제 1');
-  expect(text()).toContain('정리한 위시 금액 39,000원');
+  expect(text()).toContain('2개 처리구매 0유지 1삭제 1');
+  expect(text()).toContain('39,000원');
+  expect(text()).toContain('30일 동안 복구할 수 있어요.');
   await vi.waitFor(() => expect(reports).toHaveLength(1));
   await click('홈으로');
   expect(selectTab).toHaveBeenCalledWith('home');
@@ -322,13 +305,26 @@ it('leaves a decision the server rejected out of the report', async () => {
   expect(reports).toEqual([]);
 });
 
-it('shows the guide once and passes the first touch through', async () => {
-  localStorage.clear();
+it('shows the guide every time and passes the first touch through', async () => {
+  localStorage.removeItem(GUIDE_HIDDEN);
   await open();
-  expect(text()).toContain('아래 버튼을 눌러서 선택할 수도 있어요.');
+  expect(text()).toContain('왼쪽으로 밀면 삭제');
   await act(async () => document.dispatchEvent(new Event('pointerdown')));
-  expect(text()).not.toContain('아래 버튼을 눌러서 선택할 수도 있어요.');
-  expect(loadGuideSeen()).toBe(true);
+  expect(text()).not.toContain('왼쪽으로 밀면 삭제');
+  expect(localStorage.getItem(GUIDE_HIDDEN)).toBeNull();
+});
+
+it('closes the guide for good after opting out of it', async () => {
+  localStorage.removeItem(GUIDE_HIDDEN);
+  await open();
+  const checkbox = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  await act(async () => {
+    checkbox.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  });
+  expect(localStorage.getItem(GUIDE_HIDDEN)).toBeNull();
+  await act(async () => checkbox.click());
+  expect(localStorage.getItem(GUIDE_HIDDEN)).toBe('1');
+  await vi.waitFor(() => expect(text()).not.toContain('다시 보지 않기'));
 });
 
 it('shows the empty state when nothing is due', async () => {

@@ -1,4 +1,4 @@
-import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { parseProductSort } from '../../../features/product-detail/product-sort';
 import { PurchasedScreen } from '../../../features/product-detail/purchased-screen';
 import { waitForRouteExit } from '../../../shared/wait-for-route-exit';
@@ -10,16 +10,9 @@ export const Route = createFileRoute('/_app/boards/purchased')({
   errorComponent: () => <PurchasedRoute entryError />,
 });
 
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    fromRediscovery?: boolean;
-  }
-}
-
 function PurchasedRoute({ entryError = false }: { entryError?: boolean }) {
   const router = useRouter();
   const navigate = Route.useNavigate();
-  const fromRediscovery = useLocation({ select: ({ state }) => state.fromRediscovery });
   const { sort = 'RECENT' } = Route.useSearch();
   return (
     <PurchasedScreen
@@ -36,7 +29,6 @@ function PurchasedRoute({ entryError = false }: { entryError?: boolean }) {
           },
         })
       }
-      fromRediscovery={fromRediscovery}
       goBack={async () => {
         const { history } = router;
         if (!history.canGoBack()) await navigate({ to: '/boards', replace: true });
