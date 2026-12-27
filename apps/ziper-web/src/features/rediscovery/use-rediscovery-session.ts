@@ -8,11 +8,6 @@ import { trackRediscoverySwipe } from '../../shared/analytics';
 
 export type SwipeAction = Exclude<RediscoveryActionRequestAction, 'PURCHASE'>;
 export type Decision = { card: RediscoveryCardResponse; action: RediscoveryActionRequestAction };
-export type SessionSnapshot = {
-  cards: readonly RediscoveryCardResponse[];
-  index: number;
-  sent: Decision[];
-};
 
 const UNDO_MS = 3_000;
 
@@ -20,25 +15,22 @@ const UNDO_MS = 3_000;
  * 삭제는 되돌릴 수 있게 3초 뒤에 보낸다. 다음 카드를 처리하거나 화면을 떠나면 바로 보낸다.
  * 되돌리기가 없는 유지·구매 완료와 마지막 카드는 바로 보낸다.
  */
-export function useRediscoverySession(start: SessionSnapshot) {
-  const { cards } = start;
+export function useRediscoverySession(cards: readonly RediscoveryCardResponse[]) {
   const queryClient = useQueryClient();
   const { mutateAsync } = useApplyRediscoveryAction({
     mutation: { onSettled: () => void queryClient.invalidateQueries() },
   });
   const report = useGetRediscoveryReport();
-  const [index, setIndex] = useState(start.index);
+  const [index, setIndex] = useState(0);
   const [pending, setPending] = useState<Decision | null>(null);
-  const [sent, setSent] = useState(start.sent);
-  const [settled, setSettled] = useState(start.index >= start.cards.length);
+  const [sent, setSent] = useState<Decision[]>([]);
+  const [settled, setSettled] = useState(false);
   const [restored, setRestored] = useState<RediscoveryCardResponse>();
-  const [purchasing, setPurchasing] = useState(false);
   const pendingRef = useRef<Decision | null>(null);
   const sentRef = useRef(sent);
   // 다시 그려지기 전에 또 눌러도 같은 카드를 두 번 처리하지 않는다.
   const handled = useRef<RediscoveryCardResponse>(undefined);
-  const inFlight = useRef(new Set<Promise<unknown>>());
-  const mounted = useRef(true);
+  const inFlight = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const send = useCallback(
@@ -49,29 +41,24 @@ export function useRediscoverySession(start: SessionSnapshot) {
       };
       update([...sentRef.current, decision]);
       trackRediscoverySwipe(decision.action);
-      const request = mutateAsync({
+      inFlight.current += 1;
+      void mutateAsync({
         cardId: decision.card.cardId,
         data: { action: decision.action },
       })
-        .then(
-          () => true,
-          (error: unknown) => {
-            if (isRejected(error)) {
-              update(sentRef.current.filter((item) => item !== decision));
-              showToast(errorMessage(error, '상품을 처리하지 못했어요.'));
-            } else {
-              // 응답을 못 받았어도 반영됐을 수 있어 리포트에 남긴다.
-              showToast('처리 결과를 확인하지 못했어요. 보드에서 확인해 주세요.');
-            }
-            return false;
-          },
-        )
+        .catch((error: unknown) => {
+          if (isRejected(error)) {
+            update(sentRef.current.filter((item) => item !== decision));
+            showToast(errorMessage(error, '상품을 처리하지 못했어요.'));
+          } else {
+            // 반영됐을 수 있어 리포트에 남긴다.
+            showToast('처리 결과를 확인하지 못했어요. 보드에서 확인해 주세요.');
+          }
+        })
         .finally(() => {
-          inFlight.current.delete(request);
-          if (handled.current === cards.at(-1) && inFlight.current.size === 0) setSettled(true);
+          inFlight.current -= 1;
+          if (handled.current === cards.at(-1) && inFlight.current === 0) setSettled(true);
         });
-      inFlight.current.add(request);
-      return request;
     },
     [cards, mutateAsync],
   );
@@ -82,10 +69,10 @@ export function useRediscoverySession(start: SessionSnapshot) {
     if (!decision) return;
     pendingRef.current = null;
     setPending(null);
-    void send(decision);
+    send(decision);
   }, [send]);
 
-  function decide(action: SwipeAction) {
+  function decide(action: RediscoveryActionRequestAction) {
     const card = cards[index];
     if (!card || handled.current === card) return false;
     handled.current = card;
@@ -95,29 +82,11 @@ export function useRediscoverySession(start: SessionSnapshot) {
       setPending(pendingRef.current);
       timer.current = setTimeout(flush, UNDO_MS);
     } else {
-      void send({ card, action });
+      send({ card, action });
     }
     setRestored(undefined);
     setIndex(index + 1);
     return true;
-  }
-
-  /** 성공하면 다음 카드로 넘기지 않고, 이어서 볼 자리를 알려 준다. */
-  async function purchase(onPurchased: (resume: SessionSnapshot) => void) {
-    const card = cards[index];
-    if (!card || handled.current === card) return;
-    handled.current = card;
-    flush();
-    setPurchasing(true);
-    const purchased = await send({ card, action: 'PURCHASE' });
-    await Promise.all(inFlight.current);
-    if (!mounted.current) return;
-    setPurchasing(false);
-    if (purchased) {
-      onPurchased({ cards, index: index + 1, sent: sentRef.current });
-    } else {
-      setIndex(index + 1);
-    }
   }
 
   function undo() {
@@ -131,12 +100,10 @@ export function useRediscoverySession(start: SessionSnapshot) {
   }
 
   useEffect(() => {
-    mounted.current = true;
     const onHide = () => document.visibilityState === 'hidden' && flush();
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flush);
     return () => {
-      mounted.current = false;
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', flush);
       flush();
@@ -161,11 +128,9 @@ export function useRediscoverySession(start: SessionSnapshot) {
     finished,
     pending,
     restored,
-    purchasing,
     decisions: sent,
     deleteTotalPrice: report.data?.data.deleteTotalPrice,
     decide,
-    purchase,
     undo,
   };
 }

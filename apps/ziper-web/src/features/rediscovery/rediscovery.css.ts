@@ -1,4 +1,4 @@
-import { keyframes, style, styleVariants } from '@vanilla-extract/css';
+import { globalStyle, keyframes, style, styleVariants } from '@vanilla-extract/css';
 import { typography, vars } from '../../styles/theme.css';
 import { viewportHeight, pageMaxWidth } from '../../styles/viewport';
 
@@ -291,27 +291,56 @@ export const emptyText = style({
 export const report = style({
   display: 'flex',
   flexDirection: 'column',
-  gap: vars.space[6],
+  gap: vars.space[4],
   margin: '0 3px',
-  padding: `${vars.space[20]} ${vars.space[12]}`,
+  padding: '19px 11px',
+  border: `1px solid ${vars.color.border.subtle}`,
   borderRadius: vars.radius.l,
-  backgroundColor: vars.palette.gray100,
 });
 
 export const reportCounts = style({
-  margin: 0,
+  display: 'flex',
+  justifyContent: 'center',
+  gap: vars.space[4],
+  margin: `0 0 ${vars.space[12]}`,
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const reportCount = style({
+  padding: `2px ${vars.space[8]}`,
+  borderRadius: vars.radius.full,
   ...typography.body3Medium,
+  backgroundColor: vars.palette.gray150,
+  color: vars.color.text.default,
+});
+
+export const reportTotal = style([
+  reportCount,
+  {
+    ...typography.caption1Bold,
+    backgroundColor: vars.palette.gray900,
+    color: vars.color.text.white,
+  },
+]);
+
+export const reportLabel = style({
+  margin: 0,
+  ...typography.subtitle1Semibold,
   color: vars.color.text.strong,
 });
 
 export const reportAmount = style({
   margin: 0,
-  ...typography.title1Bold,
-  color: vars.palette.gray800,
-  wordBreak: 'keep-all',
+  ...typography.headline1Bold,
+  color: vars.palette.lime700,
 });
 
-export const reportPrice = style({ color: vars.palette.lime600, whiteSpace: 'nowrap' });
+export const reportNote = style({
+  margin: `${vars.space[4]} 0 0`,
+  ...typography.body3Medium,
+  color: vars.palette.gray600,
+});
 
 export const status = style({
   flex: 1,
@@ -332,8 +361,7 @@ export const guide = style({
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  // 시안은 가운데보다 20.5px 아래
-  paddingTop: 41,
+  paddingBottom: 97,
   color: vars.color.text.white,
   pointerEvents: 'none',
   '::before': {
@@ -349,7 +377,7 @@ export const guideBody = style({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  gap: vars.space[32],
+  gap: vars.space[24],
 });
 
 export const guideRow = style({ display: 'flex', alignItems: 'center', gap: vars.space[8] });
@@ -407,3 +435,6 @@ export const guideText = style({
   ...typography.subtitle1Semibold,
   color: vars.palette.gray200,
 });
+
+export const guideOptOut = style({ minHeight: 44, pointerEvents: 'auto' });
+globalStyle(`${guideOptOut} > span[aria-hidden]`, { width: 20, height: 20 });

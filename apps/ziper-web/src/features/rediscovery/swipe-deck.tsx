@@ -1,4 +1,4 @@
-import type { RediscoveryCardResponse } from '@ziper/api/schemas';
+import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@ziper/api/schemas';
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { cx } from '../../components/cx';
 import { RediscoveryCard, type CardProgress } from './rediscovery-card';
@@ -17,7 +17,7 @@ type Exit = {
   id: number;
   card: RediscoveryCardResponse;
   progress: CardProgress;
-  action: SwipeAction;
+  action: RediscoveryActionRequestAction;
   from: Pose;
   speed: number;
 };
@@ -51,7 +51,6 @@ type SwipeDeckProps = {
   /** 되돌린 카드. 나간 쪽에서 다시 들어온다. */
   restored?: RediscoveryCardResponse;
   exits: readonly Exit[];
-  disabled?: boolean;
   onSwipe: (action: SwipeAction, from: Pose, speed: number) => void;
   onExited: (id: number) => void;
 };
@@ -62,7 +61,6 @@ export function SwipeDeck({
   progress,
   restored,
   exits,
-  disabled,
   onSwipe,
   onExited,
 }: SwipeDeckProps) {
@@ -82,7 +80,6 @@ export function SwipeDeck({
           card={card}
           progress={progress}
           restored={card === restored}
-          disabled={disabled}
           onSwipe={onSwipe}
         />
       )}
@@ -101,21 +98,22 @@ export function SwipeDeck({
   );
 }
 
-type DeckCardProps = Pick<SwipeDeckProps, 'progress' | 'disabled'> & {
+type DeckCardProps = {
   card: RediscoveryCardResponse;
+  progress: CardProgress;
   active?: boolean;
   restored?: boolean;
   onSwipe?: SwipeDeckProps['onSwipe'];
 };
 
 /** 끄는 상태를 카드마다 따로 두어, 잡은 카드가 바뀌면 다음 카드로 이어지지 않는다. */
-function DeckCard({ card, progress, active, restored, disabled, onSwipe }: DeckCardProps) {
+function DeckCard({ card, progress, active, restored, onSwipe }: DeckCardProps) {
   const root = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     const element = root.current;
-    if (!event.isPrimary || event.button !== 0 || !element || !active || disabled) return;
+    if (!event.isPrimary || event.button !== 0 || !element || !active) return;
     // 제자리로 돌아가는 중에 다시 잡으면 지금 위치에서 이어서 움직인다.
     const current = getComputedStyle(element).transform;
     const { e: x, f: y } = current === 'none' ? { e: 0, f: 0 } : new DOMMatrix(current);
@@ -191,6 +189,14 @@ function DeckCard({ card, progress, active, restored, disabled, onSwipe }: DeckC
 }
 
 function exitStyle({ action, from, speed }: Exit) {
+  if (action === 'PURCHASE') {
+    // 13px 는 덱 위 여백.
+    return {
+      '--from': 'none',
+      '--to': 'translate3d(0, calc(-100% - 13px), 0)',
+      '--duration': '320ms',
+    } as CSSProperties;
+  }
   // 기울어진 모서리까지 나가도록 화면보다 조금 더 민다.
   const x = window.innerWidth * (action === 'DELETE' ? -1.2 : 1.2);
   const duration = Math.max(180, Math.min(320, Math.abs(x - from.x) / Math.max(speed, 1.5)));
