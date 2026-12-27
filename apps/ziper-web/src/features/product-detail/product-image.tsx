@@ -14,10 +14,12 @@ const artwork = { PANTS: pants, SKIRT: skirt, ACCESSORY: accessory, BEAUTY: beau
 export function ProductImage({
   product,
   revision,
+  compact = false,
   onDefaultImage,
 }: {
   product: ProductCardDetailResponse;
   revision: number;
+  compact?: boolean;
   onDefaultImage?: () => void;
 }) {
   const { photo, onPhotoError } = useProductPhoto(product, revision);
@@ -37,7 +39,10 @@ export function ProductImage({
   const icon = product.fallbackIcon;
   return (
     <figure className={styles.imageGroup}>
-      <div className={unavailable ? `${styles.image} ${styles.unavailable}` : styles.image}>
+      <div
+        className={unavailable ? `${styles.image} ${styles.unavailable}` : styles.image}
+        style={compact ? { height: 'calc(75cqw - 50px)' } : undefined}
+      >
         {unavailable ? (
           <span className={styles.unavailableLabel}>원본 상품에 접근할 수 없어요</span>
         ) : photo ? (

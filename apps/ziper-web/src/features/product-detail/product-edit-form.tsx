@@ -62,7 +62,7 @@ const iconLabels: Record<FallbackIcon, string> = {
   BEAUTY: '뷰티',
 };
 
-function editableFields(product: ProductDetail) {
+export function editableFields(product: ProductDetail) {
   return {
     productTitle: product.productTitle,
     shop: product.shop ?? null,

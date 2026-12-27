@@ -13,6 +13,7 @@ import { Button, Footer, HeaderSub, Icon, LoadingScreen, Modal, showToast } from
 import { ProductManageSheet, type ProductAction } from './product-manage-sheet';
 import { ProductImage } from './product-image';
 import { ProductEditForm, type EditRecovery } from './product-edit-form';
+import { ProductMemo } from './product-memo';
 import { track } from '../../shared/analytics';
 import { useBackLayer } from '../../shared/use-back-layer';
 import { productRejection, readErrorCode, type ProductErrorCode } from './product-errors';
@@ -55,7 +56,7 @@ export function ProductDetailScreen({
   platformReady?: boolean;
   checkStatus?: CheckProductStatus | null;
 }) {
-  const [view, setView] = useState<'detail' | 'menu' | 'edit' | 'confirm' | 'delete'>(
+  const [view, setView] = useState<'detail' | 'menu' | 'edit' | 'memo' | 'confirm' | 'delete'>(
     confirmPurchase ? 'confirm' : 'detail',
   );
   const [pending, setPending] = useState<
@@ -124,7 +125,12 @@ export function ProductDetailScreen({
   const product = !accessError && validId ? (detail.data?.data ?? null) : null;
   const loadCode: ProductErrorCode | null =
     (accessError === 'mutation-forbidden' ? 'forbidden' : accessError) ??
-    (!validId ? 'not-found' : detail.isError ? readErrorCode(detail.error) : null);
+    (!validId
+      ? 'not-found'
+      : // 다시 읽다 실패해도 입력하던 메모는 지우지 않는다.
+        detail.isError && view !== 'memo'
+        ? readErrorCode(detail.error)
+        : null);
   const authReadFailed = loadCode === 'auth-required' && !accessError;
   useEffect(() => {
     if (authReadFailed) showToast(loadErrors['auth-required']);
@@ -299,7 +305,7 @@ export function ProductDetailScreen({
 
   function closeLayer() {
     if (busy.current || deletion.deleting) return;
-    if (view === 'edit') {
+    if (view === 'edit' || view === 'memo') {
       const recovery = editRecovery.current;
       editRecovery.current = null;
       if (recovery === 'unknown') return void reload();
@@ -307,6 +313,24 @@ export function ProductDetailScreen({
     }
     // A normal cancel or a confirmed read failure needs no additional detail request.
     setView('detail');
+  }
+
+  function applyEdit(updated: Product) {
+    finish();
+    editRecovery.current = null;
+    updateProduct(() => updated);
+    invalidateOthers();
+    setView('detail');
+  }
+
+  function setEditBusy(value: boolean) {
+    busy.current = value;
+    setPending(value ? 'edit' : null);
+  }
+
+  function applyChecked(latest: Product) {
+    editRecovery.current = null;
+    updateProduct(() => latest);
   }
 
   const hasLayer = view === 'confirm' ? canPurchase || pending === 'purchase' : view !== 'detail';
@@ -357,7 +381,7 @@ export function ProductDetailScreen({
               className={styles.iconButton}
               type="button"
               aria-label="상품 관리"
-              disabled={Boolean(pending) || uncertain}
+              disabled={Boolean(pending) || uncertain || view === 'memo'}
               onClick={() => {
                 if (!busy.current && !leaving.current) setView('menu');
               }}
@@ -402,6 +426,7 @@ export function ProductDetailScreen({
             <ProductImage
               product={product}
               revision={imageRevision}
+              compact={view === 'memo'}
               onDefaultImage={editToast ? notifyDefaultImage : undefined}
             />
             <div className={styles.info}>
@@ -411,10 +436,21 @@ export function ProductDetailScreen({
               </h2>
               <strong className={styles.price}>{won.format(product.price)}원</strong>
             </div>
-            <div className={styles.memo}>
-              <span className={styles.caption}>한 줄 메모</span>
-              <p>{product.memo || '저장한 메모가 없어요.'}</p>
-            </div>
+            {/* 구매 완료 상품은 서버가 수정을 받지 않는다. */}
+            <ProductMemo
+              product={product}
+              editing={view === 'memo'}
+              editable={canPurchase}
+              disabled={Boolean(pending) || uncertain}
+              onEdit={() => {
+                if (!busy.current && !leaving.current) setView('memo');
+              }}
+              onCancel={closeLayer}
+              onSaved={applyEdit}
+              onBusyChange={setEditBusy}
+              onReconcile={reconcileEdit}
+              onChecked={applyChecked}
+            />
             {product.tags.length > 0 && (
               <ul className={styles.chips} aria-label="상품 태그">
                 {product.tags.map((tag) => (
@@ -481,23 +517,13 @@ export function ProductDetailScreen({
             key={product.cardId}
             product={product}
             onSaved={(updated) => {
-              finish();
-              editRecovery.current = null;
-              updateProduct(() => updated);
-              invalidateOthers();
+              applyEdit(updated);
               setImageRevision((n) => n + 1);
-              setView('detail');
               setEditToast(showToast('상품 정보 수정을 완료했어요', { compact: true }));
             }}
-            onBusyChange={(value) => {
-              busy.current = value;
-              setPending(value ? 'edit' : null);
-            }}
+            onBusyChange={setEditBusy}
             onReconcile={reconcileEdit}
-            onChecked={(latest) => {
-              editRecovery.current = null;
-              updateProduct(() => latest);
-            }}
+            onChecked={applyChecked}
             onCancel={closeLayer}
           />
         )}

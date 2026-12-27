@@ -1496,3 +1496,133 @@ it('reloads choices without repeating board creation when its reply is lost', as
     }),
   );
 });
+
+async function editMemo(
+  api = createPreviewApi('normal'),
+  options?: Partial<Parameters<typeof ProductDetailScreen>[0]>,
+) {
+  const result = await mount(api, options);
+  await act(async () => memoButton(result.container)!.click());
+  return result;
+}
+const memoButton = (container: HTMLElement) =>
+  [...container.querySelectorAll('button')].find((element) =>
+    element.textContent?.startsWith('한 줄 메모'),
+  );
+const memoInput = (container: HTMLElement) =>
+  container.querySelector<HTMLInputElement>('form label input');
+async function typeMemo(container: HTMLElement, value: string) {
+  await act(() => {
+    const element = memoInput(container)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+it('saves only the memo in place and sends every other field unchanged', async () => {
+  const api = createPreviewApi('normal');
+  const update = vi.spyOn(api, 'update');
+  const get = vi.spyOn(api, 'get');
+  const { container } = await editMemo(api);
+  expect(button(container, '상품 관리').disabled).toBe(true);
+  await typeMemo(container, ' M 사이즈 ');
+  await click(container, '저장');
+  expect(update).toHaveBeenCalledExactlyOnceWith(1, {
+    productTitle: sampleProduct.productTitle,
+    shop: sampleProduct.shop,
+    price: sampleProduct.price,
+    memo: 'M 사이즈',
+    tags: sampleTags,
+    boardIds: [1, 2],
+    imageUrl: null,
+    imageFileId: null,
+    fallbackIcon: 'TOP',
+  });
+  expect(memoInput(container)).toBeNull();
+  expect(memoButton(container)?.textContent).toContain('M 사이즈');
+  expect(get).toHaveBeenCalledOnce();
+  expect(showToast).not.toHaveBeenCalled();
+});
+
+it('closes an unchanged memo without a request and drops a cancelled draft', async () => {
+  const api = createPreviewApi('normal');
+  const update = vi.spyOn(api, 'update');
+  const onBack = vi.fn();
+  const { container } = await editMemo(api, { onBack });
+  await click(container, '저장');
+  expect(memoInput(container)).toBeNull();
+  for (const cancel of ['취소', '뒤로 가기']) {
+    await act(async () => memoButton(container)!.click());
+    await typeMemo(container, '버릴 메모');
+    await click(container, cancel);
+    expect(memoButton(container)?.textContent).toContain(sampleProduct.memo);
+  }
+  await act(async () => memoButton(container)!.click());
+  expect(memoInput(container)?.value).toBe(sampleProduct.memo);
+  expect(update).not.toHaveBeenCalled();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+it('blocks a memo over 100 code points', async () => {
+  const { container } = await editMemo();
+  await typeMemo(container, '🧥'.repeat(101));
+  expect(button(container, '저장').disabled).toBe(true);
+  expect(container.textContent).toContain('한 줄 메모는 100자까지 저장할 수 있어요.');
+  await typeMemo(container, '🧥'.repeat(100));
+  expect(button(container, '저장').disabled).toBe(false);
+});
+
+it('keeps a rejected memo draft so it can be saved again', async () => {
+  const api = createPreviewApi('normal');
+  const update = vi.spyOn(api, 'update').mockResolvedValueOnce(rejected('failed'));
+  const { container } = await editMemo(api);
+  await typeMemo(container, '새 메모');
+  await click(container, '저장');
+  expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(memoInput(container)?.value).toBe('새 메모');
+  await click(container, '저장');
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(memoButton(container)?.textContent).toContain('새 메모');
+});
+
+it.each([true, false])(
+  'reads detail before resending a memo whose reply was lost (applied: %s)',
+  async (applied) => {
+    const api = createPreviewApi('normal');
+    const original = api.update;
+    const update = vi.spyOn(api, 'update').mockImplementationOnce(async (id, fields) => {
+      if (applied) await original(id, fields);
+      return unknownOutcome;
+    });
+    const { container } = await editMemo(api);
+    await typeMemo(container, '새 메모');
+    await click(container, '저장');
+    expect(memoInput(container)?.readOnly).toBe(true);
+    await click(container, '현재 상태 확인');
+    expect(update).toHaveBeenCalledOnce();
+    if (!applied) {
+      expect(memoInput(container)?.value).toBe('새 메모');
+      await click(container, '저장');
+      expect(update).toHaveBeenCalledTimes(2);
+    }
+    expect(memoButton(container)?.textContent).toContain('새 메모');
+  },
+);
+
+it('re-reads detail when an unconfirmed memo edit is closed', async () => {
+  const api = createPreviewApi('normal');
+  vi.spyOn(api, 'update').mockResolvedValueOnce(unknownOutcome);
+  const get = vi.spyOn(api, 'get');
+  const { container } = await editMemo(api);
+  await typeMemo(container, '새 메모');
+  await click(container, '저장');
+  await click(container, '취소');
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(memoButton(container)?.textContent).toContain(sampleProduct.memo);
+});
+
+it('shows the memo of a purchased product without an edit button', async () => {
+  const { container } = await mount(createPreviewApi('purchased'));
+  expect(container.textContent).toContain(sampleProduct.memo);
+  expect(memoButton(container)).toBeUndefined();
+});

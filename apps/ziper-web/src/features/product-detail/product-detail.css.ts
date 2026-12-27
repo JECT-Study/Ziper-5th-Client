@@ -44,9 +44,14 @@ export const iconButton = style({
   border: 0,
   ':disabled': { opacity: 0.4 },
 });
-export const imageGroup = style({ display: 'grid', gap: 6, margin: 0 });
+export const imageGroup = style({
+  containerType: 'inline-size',
+  display: 'grid',
+  gap: 6,
+  margin: 0,
+});
 export const image = style({
-  aspectRatio: '4 / 3',
+  height: '75cqw', // 4:3
   width: '100%',
   display: 'flex',
   flexDirection: 'column',
@@ -56,6 +61,8 @@ export const image = style({
   background: vars.palette.gray150,
   borderRadius: vars.radius.m,
   overflow: 'hidden',
+  transition: 'height 240ms ease-out',
+  '@media': { '(prefers-reduced-motion: reduce)': { transition: 'none' } },
 });
 export const photo = style({ width: '100%', height: '100%', objectFit: 'cover' });
 export const topsTemplate = style({ width: '95%', height: '94%', objectFit: 'cover' });
@@ -99,15 +106,45 @@ export const name = style({
 });
 export const price = style({ ...typography.title1Bold, marginTop: 8 });
 export const memo = style({
-  ...typography.body3Medium,
-  padding: 12,
+  border: '1px solid transparent',
   borderRadius: vars.radius.m,
   background: vars.palette.lime50,
+  transition: 'background-color 240ms ease-out, border-color 240ms ease-out',
+  '@media': { '(prefers-reduced-motion: reduce)': { transition: 'none' } },
+});
+export const memoEditing = style({
+  padding: 1,
+  borderColor: vars.palette.gray900,
+  background: vars.color.background,
+});
+export const memoContent = style({
+  ...typography.body3Medium,
   display: 'grid',
   gap: 4,
+  width: '100%',
+  padding: 11,
+  border: 0,
+  background: 'none',
+  color: vars.color.text.strong,
+  fontFamily: 'inherit',
+  textAlign: 'left',
   overflowWrap: 'anywhere',
   whiteSpace: 'pre-wrap',
 });
+export const memoTitle = style({ display: 'flex', alignItems: 'center', gap: 8 });
+export const memoInput = style({
+  ...typography.body3Medium,
+  fontSize: 16, // 더 작으면 iOS 가 화면을 확대한다.
+  width: '100%',
+  minWidth: 0,
+  padding: 0,
+  border: 0,
+  outline: 'none',
+  background: 'none',
+  color: 'inherit',
+  fontFamily: 'inherit',
+});
+export const memoActions = style({ paddingTop: 8 });
 export const chips = style({
   display: 'flex',
   flexWrap: 'wrap',
@@ -128,6 +165,11 @@ export const error = style({
   background: vars.palette.gray100,
   color: vars.color.text.destructive,
   overflowWrap: 'anywhere',
+});
+export const memoError = style({
+  ...typography.body3Medium,
+  paddingTop: 8,
+  color: vars.color.status.negative,
 });
 export const editSheet = style({
   selectors: { '&&': { maxHeight: `calc(${viewportHeight} - 20px)` } },
