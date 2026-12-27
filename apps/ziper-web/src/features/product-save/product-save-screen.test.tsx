@@ -74,6 +74,7 @@ async function mount(
   product?: ProductPreview,
   onOpenBoard: (boardId: number) => Promise<void> = async () => {},
   onClose: () => Promise<void> = async () => {},
+  props: Partial<Parameters<typeof ProductSaveScreen>[0]> = {},
 ) {
   const extract = product ? vi.fn().mockResolvedValue({ url, ...product }) : null;
   root = createRoot(container);
@@ -86,6 +87,7 @@ async function mount(
           onClose={onClose}
           onOpenBoard={onOpenBoard}
           initialDraft={{ name: '니트', memo: '', image: null, tags: [], boardIds: [] }}
+          {...props}
         />,
       ),
     ),
@@ -122,6 +124,14 @@ const sendForm = () =>
     await new Promise((resolve) => setTimeout(resolve, 50));
   });
 const linkedPreview = () => container.querySelector(`img[src="${extractedProduct.imageURL}"]`)!;
+const attach = async () => {
+  const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
+  Object.defineProperty(file, 'files', {
+    configurable: true,
+    value: [new File(['x'], 'card.png', { type: 'image/png' })],
+  });
+  await act(() => file.dispatchEvent(new Event('change', { bubbles: true })));
+};
 const priceInput = () => container.querySelector<HTMLInputElement>('input[inputmode=numeric]')!;
 const firstBoard = () => container.querySelector<HTMLInputElement>('input[type=checkbox]')!;
 
@@ -158,7 +168,7 @@ it.each(['ready', 'pending'])('does not start a manual lookup on pagehide: %s', 
   };
   await show('web');
   if (phase === 'pending') {
-    expect(container.textContent).toBe('상품 정보를 불러오는 중이에요');
+    expect(container.textContent).toBe('상품 정보를 가져오고 있어요');
     expect(container.querySelector('header')).toBeNull();
   }
   const price = priceInput();
@@ -320,7 +330,6 @@ it('only marks the thumbnail ready when the retry actually loads', async () => {
     button('봄').click();
   });
   expect(submit.disabled).toBe(true);
-  expect(container.textContent).not.toContain('상품 이미지 사용 중');
   const first = linkedPreview();
   await act(() => first.dispatchEvent(new Event('error')));
   const retry = linkedPreview();
@@ -328,7 +337,8 @@ it('only marks the thumbnail ready when the retry actually loads', async () => {
   expect(retry.getAttribute('src')).toBe(extractedProduct.imageURL);
   await act(() => retry.dispatchEvent(new Event('load')));
   expect(linkedPreview()).toBe(retry);
-  expect(container.textContent).toContain('상품 이미지 사용 중');
+  expect(retry.getAttribute('alt')).toBe('상품 사진');
+  expect(button('상의')).toBeUndefined();
   expect(submit.disabled).toBe(false);
   await sendForm();
   expect(calls.saves).toEqual([
@@ -346,8 +356,8 @@ it('retains the name and price and allows a template when the thumbnail times ou
   await act(() => vi.advanceTimersByTime(4_000));
   vi.useRealTimers();
   expect(linkedPreview()).toBeNull();
-  expect(container.textContent).toContain('상품 이미지를 불러오지 못했어요');
-  expect(container.textContent).not.toContain('상품 이미지 사용 중');
+  expect(container.textContent).toContain('상품 사진을 불러오지 못했어요');
+  expect(button('이미지 변경')).toBeUndefined();
   await act(() => {
     firstBoard().click();
     button('봄').click();
@@ -363,6 +373,61 @@ it('retains the name and price and allows a template when the thumbnail times ou
       fallbackIcon: 'TOP',
     }),
   ]);
+});
+
+it('replaces the shop photo with an upload and can return to it', async () => {
+  const calls = mockApi();
+  await mount(extractedProduct);
+  const photo = linkedPreview();
+  await act(() => {
+    photo.dispatchEvent(new Event('load'));
+    firstBoard().click();
+    button('봄').click();
+  });
+  await attach();
+  expect(container.querySelector('img[alt="카드 이미지 미리보기"]')).not.toBeNull();
+  await act(() => button('상품 이미지 사용').click());
+  expect(container.querySelector('img[alt="카드 이미지 미리보기"]')).toBeNull();
+  expect(linkedPreview()).toBe(photo);
+  await sendForm();
+  expect(calls.saves).toEqual([
+    expect.objectContaining({ imageUrl: extractedProduct.imageURL, imageFileId: null }),
+  ]);
+});
+
+it('switches between an uploaded photo and a template without a shop photo', async () => {
+  mockApi();
+  await mount({ ...extractedProduct, imageURL: null });
+  await attach();
+  expect(button('직접 올리기').getAttribute('aria-pressed')).toBe('true');
+  await act(() => button('상의').click());
+  expect(button('직접 올리기').getAttribute('aria-pressed')).toBe('false');
+  expect(button('상의').getAttribute('aria-pressed')).toBe('true');
+});
+
+it('explains what is missing until a tag and a board are selected', async () => {
+  mockApi();
+  await mount();
+  expect(container.textContent).toContain('저장하려면 해시태그를 1개 이상 선택해 주세요.');
+  expect(container.textContent).toContain('저장하려면 보드를 1개 이상 선택해 주세요.');
+  await act(() => button('봄').click());
+  await act(() => {
+    button('여름').click();
+    firstBoard().click();
+  });
+  expect(container.textContent).not.toContain('저장하려면');
+  expect(container.textContent).toMatch(/2개 선택됨.*1개 선택됨/);
+});
+
+it('offers to change the link only when there is a link screen to return to', async () => {
+  mockApi();
+  await mount();
+  expect(button('상품 링크 지우기')).toBeUndefined();
+  await act(() => root!.unmount());
+  const onChangeLink = vi.fn();
+  await mount(undefined, undefined, undefined, { onChangeLink });
+  await act(() => button('상품 링크 지우기').click());
+  expect(onChangeLink).toHaveBeenCalledOnce();
 });
 
 it('requires the deployed fields and does not resend an uncertain write', async () => {
@@ -433,14 +498,8 @@ it('does not register the product when the image upload fails', async () => {
   await act(() => {
     firstBoard().click();
     button('봄').click();
-    button('이미지 불러오기').click();
   });
-  const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
-  Object.defineProperty(file, 'files', {
-    configurable: true,
-    value: [new File(['x'], 'card.png', { type: 'image/png' })],
-  });
-  await act(() => file.dispatchEvent(new Event('change', { bubbles: true })));
+  await attach();
   await type(priceInput(), '1000');
   await sendForm();
   expect(calls.saves).toHaveLength(0);
@@ -465,10 +524,9 @@ it('closes a duplicate only on tap and allows retry when dismissal fails', async
   expect(calls.saves).toHaveLength(0);
   expect(openBoard).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
-  const notice = button('이미 저장한 상품입니다');
-  await act(() => notice.click());
-  expect(notice.textContent).toContain('다시 시도');
-  await act(() => notice.click());
+  await act(() => button('닫기').click());
+  expect(container.textContent).toContain('다시 시도');
+  await act(() => button('닫기').click());
   expect(close).toHaveBeenCalledTimes(2);
 });
 
@@ -509,14 +567,8 @@ it('reuses the uploaded photo when a rejected save is sent again', async () => {
   await act(() => {
     firstBoard().click();
     button('봄').click();
-    button('이미지 불러오기').click();
   });
-  const file = container.querySelector<HTMLInputElement>('input[type=file]')!;
-  Object.defineProperty(file, 'files', {
-    configurable: true,
-    value: [new File(['x'], 'card.png', { type: 'image/png' })],
-  });
-  await act(() => file.dispatchEvent(new Event('change', { bubbles: true })));
+  await attach();
   await type(priceInput(), '1000');
   await sendForm();
   await sendForm();

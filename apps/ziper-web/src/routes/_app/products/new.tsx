@@ -6,6 +6,7 @@ import * as v from 'valibot';
 import { usePlatform } from '../../../bridge/provider';
 import { Button, TextField } from '../../../components';
 import { ConnectedProductSave } from '../../../features/product-save/connected-product-save';
+import { PasteLinkButton } from '../../../features/product-save/paste-link-button';
 import { ScreenShell } from '../../../features/product-save/product-save-screen';
 import * as saveStyles from '../../../features/product-save/product-save.css';
 import * as styles from '../../../features/product-save/register-product.css';
@@ -79,6 +80,10 @@ function RegisterProduct() {
         key={submittedURL}
         url={submittedURL}
         onClose={close}
+        onChangeLink={() => {
+          updateDraft('');
+          void close();
+        }}
         onOpenBoard={(boardId) =>
           status === 'native'
             ? platform.navigation.replace(`/boards/${boardId}?saved=1`)
@@ -141,9 +146,19 @@ function RegisterProduct() {
                 }}
                 onChange={(event) => updateDraft(event.target.value)}
                 onClear={() => updateDraft('')}
+                trailing={!field.state.value && <PasteLinkButton onPaste={updateDraft} />}
               />
             )}
           </form.Field>
+          {status === 'native' && (
+            <div className={styles.shops}>
+              <p className={styles.shopNames}>무신사 · 에이블리 · 지그재그</p>
+              <p className={styles.description}>상품 정보를 자동으로 가져오는 쇼핑몰이에요.</p>
+              <p className={styles.otherShops}>
+                다른 쇼핑몰도 링크를 이용해서 상품 저장할 수 있어요.
+              </p>
+            </div>
+          )}
         </div>
         <footer className={saveStyles.footer}>
           {transition === 'error' && (

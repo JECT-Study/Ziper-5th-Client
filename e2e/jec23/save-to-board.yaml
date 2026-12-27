@@ -19,12 +19,12 @@ appId: com.ject.ziper
 - extendedWaitUntil:
     visible: 상품명
     timeout: 15000
+- tapOn: 상의
 - tapOn: 상품명
 - inputText: QA saved product
 - tapOn: 가격
 - inputText: '12345'
 - hideKeyboard
-- tapOn: 상의
 - scrollUntilVisible:
     element:
       text: '^가을 코디(\s*1개)?$'

@@ -22,5 +22,5 @@ export function useLinkedImage(url: string | null | undefined) {
     const timer = setTimeout(() => settle(attempt, false), 4_000);
     return () => clearTimeout(timer);
   }, [attempt, loading]);
-  return { attempt, status, loading, settle };
+  return { attempt, status, settle };
 }
