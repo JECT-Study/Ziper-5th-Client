@@ -5,14 +5,7 @@ import type { GetBoardProductsSort } from '@ziper/api/schemas';
 import { useEffect, useRef, useState } from 'react';
 import emptyBoard from '../../assets/board/empty-board.png';
 import { usePlatform } from '../../bridge/provider';
-import {
-  BottomNavigation,
-  Button,
-  ChipFilter,
-  HeaderIconButton,
-  HeaderSub,
-  showToast,
-} from '../../components';
+import { BottomNavigation, Button, ChipFilter, HeaderSub, showToast } from '../../components';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { ProductCard, ProductCardSkeleton } from './product-card';
 import { useProductManage } from './use-product-manage';
@@ -97,11 +90,7 @@ export function BoardDetailScreen({ boardId, notice, onNoticeShown }: BoardDetai
 
   return (
     <main className={styles.page}>
-      <HeaderSub
-        title={page?.name ?? ''}
-        onBack={() => void platform.navigation.back()}
-        right={<HeaderIconButton icon="plus-fill" label="상품 추가" onClick={addProduct} />}
-      />
+      <HeaderSub title={page?.name ?? ''} onBack={() => void platform.navigation.back()} />
       <div className={styles.body}>
         <div className={styles.sorts}>
           {SORTS.map((option) => (

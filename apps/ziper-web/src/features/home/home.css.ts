@@ -45,8 +45,6 @@ export const bannerCaption = style({ ...typography.body3Medium });
 
 export const bannerTitle = style({ ...typography.title2Bold });
 
-export const bannerTitlePending = style([bannerTitle, { visibility: 'hidden' }]);
-
 export const bannerChevron = style({ position: 'relative', flexShrink: 0 });
 
 // 최근 저장

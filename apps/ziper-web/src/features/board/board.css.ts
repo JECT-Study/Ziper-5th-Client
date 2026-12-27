@@ -87,23 +87,25 @@ export const count = style({
   color: vars.color.text.default,
 });
 
-// Figma "Create Board Button": 점선 테두리 상자
-export const createButton = style({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  width: '100%',
-  border: `1px dashed ${vars.palette.gray400}`,
-  borderRadius: vars.radius.l,
-  backgroundColor: vars.palette.white,
-  ...typography.body1Medium,
-  color: vars.color.text.disabled,
-});
-
 // 홈
-export const homeCreate = style({ padding: `${vars.space[8]} ${vars.space[16]}` });
+export const homeTitle = style({ display: 'flex', alignItems: 'center', gap: 6 });
 
-export const homeCreateButton = style({ height: 84 });
+export const createChip = style({
+  position: 'relative',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: vars.space[4],
+  height: 30,
+  margin: '-4px 0',
+  padding: `0 ${vars.space[12]} 0 ${vars.space[8]}`,
+  border: 'none',
+  borderRadius: vars.radius.full,
+  backgroundColor: vars.palette.lime50,
+  ...typography.subtitle1Semibold,
+  color: vars.palette.lime600,
+  // 누르는 영역만 넓힌다.
+  '::after': { content: '', position: 'absolute', inset: '-5px 0' },
+});
 
 export const sectionHeader = style({
   display: 'flex',
@@ -161,7 +163,10 @@ export const skeletonName = style({ width: '60%', height: 14, margin: '5px 0', b
 export const skeletonCount = style({ width: 24, height: 10, margin: '3px 0', borderRadius: 4 });
 
 // 내 보드 탭
-export const tabHeader = style({ borderBottom: `1px solid ${vars.color.divider.default}` });
+export const tabHeader = style({
+  paddingRight: 10,
+  borderBottom: `1px solid ${vars.color.divider.default}`,
+});
 
 export const filters = style({
   display: 'flex',
@@ -175,9 +180,6 @@ export const tabGrid = style({
   gap: `${vars.space[12]} ${vars.space[8]}`,
   padding: `${vars.space[8]} ${vars.space[16]} ${vars.space[24]}`,
 });
-
-// 옆 카드와 같은 줄이면 그 높이에 맞춰 늘어나고, 혼자일 때도 카드 비율(172 : 188.65)을 지킨다.
-export const tabCreateButton = style({ aspectRatio: '172 / 188.65', ...typography.body2Medium });
 
 export const empty = style({
   gridColumn: '1 / -1',

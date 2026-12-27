@@ -3,8 +3,14 @@ import { useGetBoards } from '@ziper/api';
 import type { BoardSummaryResponse } from '@ziper/api/schemas';
 import { useState } from 'react';
 import { usePlatform } from '../../bridge/provider';
-import { BottomNavigation, Button, ChipFilter, HeaderSub, showToast } from '../../components';
-import { cx } from '../../components/cx';
+import {
+  BottomNavigation,
+  Button,
+  ChipFilter,
+  HeaderIconButton,
+  HeaderSub,
+  showToast,
+} from '../../components';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { BoardCard, BoardCardSkeleton } from './board-card';
 import { useBoardManage } from './use-board-manage';
@@ -45,7 +51,17 @@ export function BoardsScreen() {
 
   return (
     <main className={page.page}>
-      <HeaderSub title="내 보드" className={styles.tabHeader} />
+      <HeaderSub
+        title="내 보드"
+        className={styles.tabHeader}
+        right={
+          <HeaderIconButton
+            icon="plus-small-line"
+            label="새 보드 만들기"
+            onClick={create.openSheet}
+          />
+        }
+      />
       <div className={page.body}>
         <div className={styles.filters}>
           {FILTERS.map((option) => (
@@ -97,15 +113,6 @@ export function BoardsScreen() {
             )}
             {data && filter === 'recent' && shown.length === 0 && (
               <p className={styles.empty}>최근 7일 안에 만든 보드가 없어요</p>
-            )}
-            {data && filter !== 'purchased' && (
-              <button
-                type="button"
-                className={cx(styles.createButton, styles.tabCreateButton)}
-                onClick={create.openSheet}
-              >
-                + 새 보드 만들기
-              </button>
             )}
           </div>
         )}

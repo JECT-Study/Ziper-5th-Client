@@ -5,7 +5,6 @@ import type { RediscoveryActionRequestAction, RediscoveryCardResponse } from '@z
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { showToast } from '../../components';
 import { trackRediscoverySwipe } from '../../shared/analytics';
-import { currentUserId, saveCompletedToday } from './completed-today';
 
 export type SwipeAction = Exclude<RediscoveryActionRequestAction, 'PURCHASE'>;
 export type Decision = { card: RediscoveryCardResponse; action: RediscoveryActionRequestAction };
@@ -32,7 +31,6 @@ export function useRediscoverySession(start: SessionSnapshot) {
   const [pending, setPending] = useState<Decision | null>(null);
   const [sent, setSent] = useState(start.sent);
   const [settled, setSettled] = useState(start.index >= start.cards.length);
-  const [userId] = useState(currentUserId);
   const [restored, setRestored] = useState<RediscoveryCardResponse>();
   const [purchasing, setPurchasing] = useState(false);
   const pendingRef = useRef<Decision | null>(null);
@@ -70,18 +68,12 @@ export function useRediscoverySession(start: SessionSnapshot) {
         )
         .finally(() => {
           inFlight.current.delete(request);
-          // 화면을 떠난 뒤에 끝나기도 하므로 effect 가 아니라 여기서 기록한다.
-          if (handled.current === cards.at(-1) && inFlight.current.size === 0) {
-            setSettled(true);
-            if (sentRef.current.length > 0 && userId === currentUserId()) {
-              saveCompletedToday(sentRef.current.length);
-            }
-          }
+          if (handled.current === cards.at(-1) && inFlight.current.size === 0) setSettled(true);
         });
       inFlight.current.add(request);
       return request;
     },
-    [cards, userId, mutateAsync],
+    [cards, mutateAsync],
   );
 
   const flush = useCallback(() => {
