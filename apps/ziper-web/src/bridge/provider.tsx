@@ -27,7 +27,7 @@ import {
   type Platform,
   type RuntimeOptions,
 } from '@ziper/bridge/runtime';
-import { createWebNavigation } from '../platform/navigation';
+import { createWebNavigation, setBackHeld } from '../platform/navigation';
 import { createWebSheets, type WebSheet } from '../platform/action-sheet';
 import { WebActionSheet } from '../platform/web-action-sheet';
 import { openWebExternal } from '../platform/external';
@@ -48,7 +48,10 @@ type PublicPlatform = Pick<
   | 'extractProduct'
   | 'checkProductStatus'
   | 'ready'
->;
+> & {
+  /** 켜 두는 동안 앱의 뒤로 가기가 화면을 닫지 않는다. */
+  holdBack(held: boolean): void;
+};
 
 const Context = createContext<{ platform: PublicPlatform; status: RuntimeStatus } | null>(null);
 
@@ -115,6 +118,10 @@ export function BridgeProvider({
         push: async (path) => get().navigation.push(path),
         replace: async (path) => get().navigation.replace(path),
         back: async () => get().navigation.back(),
+      },
+      holdBack: (held) => {
+        setBackHeld(held);
+        void current.current?.syncHistory().catch(reportError);
       },
       sheets: { actions: async (input) => get().sheets.actions(input) },
       external: { open: async (url) => get().external.open(url) },

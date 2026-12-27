@@ -25,8 +25,9 @@ vi.mock('../../shared/analytics', () => ({
   trackRediscoverySwipe: trackSwipe,
 }));
 vi.mock('../../shared/use-tab-navigation', () => ({ useTabNavigation: () => selectTab }));
+const platform = vi.hoisted(() => ({ navigation: { push: vi.fn() }, holdBack: vi.fn() }));
 vi.mock('../../bridge/provider', () => ({
-  usePlatform: () => ({ status: 'ready', platform: { navigation: { push: vi.fn() } } }),
+  usePlatform: () => ({ status: 'ready', platform }),
 }));
 vi.mock('../../components', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../components')>()),
@@ -95,6 +96,7 @@ afterEach(() => {
 
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const text = () => document.body.textContent ?? '';
+const status = () => document.querySelector('[role="status"]')?.textContent;
 const progress = () =>
   document.querySelector('[class*="topCard"] [role="img"]')?.getAttribute('aria-label');
 const reject = () =>
@@ -159,26 +161,32 @@ it('waits for a pending decision before starting another session', async () => {
   expect(trackView.mock.calls).toEqual([[2], [1]]);
 });
 
-it('sends a delete only after the undo window closes', async () => {
+it.each([
+  ['삭제', 'DELETE', '상품을 휴지통으로 옮겼어요', '상품을 다시 보드에 담았어요'],
+  ['유지', 'KEEP', '상품을 다시 보드에 담았어요', ''],
+])('sends %s only after the undo window closes', async (label, action, notice, undone) => {
   await open();
-  await click('삭제');
-  expect(text()).toContain('2개 보드에서 삭제했어요');
+  await click(label);
+  expect(status()).toBe(`${notice}되돌리기`);
   expect(progress()).toBe('2개 중 2번째');
-  await click('되돌리기');
+  await click(`${notice}되돌리기`);
+  expect(status()).toBe(undone);
   expect(progress()).toBe('2개 중 1번째');
-  await wait(4_000);
+  await wait(1_200);
+  expect(status()).toBe('');
+  await wait(2_800);
   expect(actions).toEqual([]);
-  await click('삭제');
+  await click(label);
   await wait(2_900);
   expect(actions).toEqual([]);
   await wait(200);
-  await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action: 'DELETE' }]));
+  await vi.waitFor(() => expect(actions).toEqual([{ cardId: '1', action }]));
 });
 
 it('tracks one view and only the actions that were not undone', async () => {
   await open();
   await click('삭제');
-  await click('되돌리기');
+  await click('상품을 휴지통으로 옮겼어요되돌리기');
   expect(trackSwipe).not.toHaveBeenCalled();
   await click('유지');
   await click('삭제');
@@ -305,6 +313,31 @@ it('leaves a decision the server rejected out of the report', async () => {
   expect(reports).toEqual([]);
 });
 
+it('keeps a decision in the result without resending it when the reply is lost', async () => {
+  const attempts = vi.fn();
+  server.use(
+    http.post('*/api/v1/rediscovery/cards/:cardId/actions', () => {
+      attempts();
+      return new HttpResponse(null, { status: 500 });
+    }),
+  );
+  await open();
+  await click('구매 완료');
+  await click('구매 완료');
+  await vi.waitFor(() =>
+    expect(reports).toEqual([
+      {
+        items: [
+          { cardId: 1, action: 'PURCHASE' },
+          { cardId: 2, action: 'PURCHASE' },
+        ],
+      },
+    ]),
+  );
+  expect(attempts).toHaveBeenCalledTimes(2);
+  expect(showToast).toHaveBeenCalledWith('처리 결과를 확인하지 못했어요. 보드에서 확인해 주세요.');
+});
+
 it('shows the guide every time and passes the first touch through', async () => {
   localStorage.removeItem(GUIDE_HIDDEN);
   await open();
@@ -325,6 +358,28 @@ it('closes the guide for good after opting out of it', async () => {
   await act(async () => checkbox.click());
   expect(localStorage.getItem(GUIDE_HIDDEN)).toBe('1');
   await vi.waitFor(() => expect(text()).not.toContain('다시 보지 않기'));
+});
+
+it('keeps a card swipe from closing the screen on iOS', async () => {
+  await open();
+  const touch = new Event('touchstart', { bubbles: true, cancelable: true });
+  document.querySelector('[class*="topCard"]')!.dispatchEvent(touch);
+  expect(touch.defaultPrevented).toBe(true);
+  await point('pointerdown', 200);
+  expect(platform.holdBack).not.toHaveBeenCalled();
+});
+
+it('holds the Android back gesture until a touch starts outside the card', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android');
+  await open();
+  await point('pointerdown', 5);
+  await point('pointercancel', 20);
+  expect(platform.holdBack.mock.lastCall).toEqual([true]);
+  button('유지')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(platform.holdBack.mock.lastCall).toEqual([false]);
+  await point('pointerdown', 200);
+  await point('pointerup', 200);
+  expect(platform.holdBack.mock.lastCall).toEqual([false]);
 });
 
 it('shows the empty state when nothing is due', async () => {

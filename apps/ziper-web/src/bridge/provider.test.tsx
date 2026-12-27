@@ -128,6 +128,7 @@ it('keeps root runtime and retained callbacks alive across real TanStack route n
     'checkProductStatus',
     'external',
     'extractProduct',
+    'holdBack',
     'incomingShare',
     'navigation',
     'ready',

@@ -1,6 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
-import { createWebNavigation } from './navigation';
+import { createWebNavigation, setBackHeld } from './navigation';
 
 function fakeRouter() {
   const location = { pathname: '/', state: { __TSR_index: 0 } };
@@ -32,5 +32,17 @@ describe('createWebNavigation depth', () => {
     expect(navigation.depth()).toBe(0);
     go('/boards/purchased', 3);
     expect(navigation.depth()).toBe(1);
+  });
+
+  it('claims native back while held only when there is nowhere to go back to', () => {
+    const { router, go } = fakeRouter();
+    const navigation = createWebNavigation(router);
+    setBackHeld(true);
+    expect(navigation.depth()).toBe(1);
+    go('/signup/complete', 2);
+    expect(navigation.depth()).toBe(0);
+    go('/', 0);
+    setBackHeld(false);
+    expect(navigation.depth()).toBe(0);
   });
 });

@@ -17,6 +17,11 @@ export function historyDepth(history: RouterHistory) {
   return Math.max(0, index - (floors.get(history) ?? 0));
 }
 
+let backHeld = false;
+export const setBackHeld = (held: boolean) => {
+  backHeld = held;
+};
+
 export function createWebNavigation(router: AnyRouter): WebNavigation {
   // 브라우저에서는 앱이 depth 를 묻지 않으므로, 가입 완료 화면을 지날 때 바닥을 직접 기록해 둔다.
   router.history.subscribe(() => historyDepth(router.history));
@@ -30,6 +35,9 @@ export function createWebNavigation(router: AnyRouter): WebNavigation {
     async back() {
       router.history.back();
     },
-    depth: () => historyDepth(router.history),
+    // 막는 동안 1 로 알리면 앱이 뒤로 가기를 웹에 넘기고, 웹은 돌아갈 기록이 없어 그대로 있는다.
+    depth: () =>
+      historyDepth(router.history) ||
+      Number(backHeld && !router.history.location.state.__TSR_index),
   };
 }

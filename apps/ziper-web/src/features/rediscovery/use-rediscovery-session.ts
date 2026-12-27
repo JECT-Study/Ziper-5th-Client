@@ -12,8 +12,8 @@ export type Decision = { card: RediscoveryCardResponse; action: RediscoveryActio
 const UNDO_MS = 3_000;
 
 /**
- * 삭제는 되돌릴 수 있게 3초 뒤에 보낸다. 다음 카드를 처리하거나 화면을 떠나면 바로 보낸다.
- * 되돌리기가 없는 유지·구매 완료와 마지막 카드는 바로 보낸다.
+ * 삭제와 유지는 되돌릴 수 있게 3초 뒤에 보낸다. 다음 카드를 처리하거나 화면을 떠나면 바로 보낸다.
+ * 되돌리기가 없는 구매 완료와 마지막 카드는 바로 보낸다.
  */
 export function useRediscoverySession(cards: readonly RediscoveryCardResponse[]) {
   const queryClient = useQueryClient();
@@ -25,7 +25,7 @@ export function useRediscoverySession(cards: readonly RediscoveryCardResponse[])
   const [pending, setPending] = useState<Decision | null>(null);
   const [sent, setSent] = useState<Decision[]>([]);
   const [settled, setSettled] = useState(false);
-  const [restored, setRestored] = useState<RediscoveryCardResponse>();
+  const [restored, setRestored] = useState<Decision>();
   const pendingRef = useRef<Decision | null>(null);
   const sentRef = useRef(sent);
   // 다시 그려지기 전에 또 눌러도 같은 카드를 두 번 처리하지 않는다.
@@ -77,7 +77,7 @@ export function useRediscoverySession(cards: readonly RediscoveryCardResponse[])
     if (!card || handled.current === card) return false;
     handled.current = card;
     flush();
-    if (action === 'DELETE' && index + 1 < cards.length) {
+    if (action !== 'PURCHASE' && index + 1 < cards.length) {
       pendingRef.current = { card, action };
       setPending(pendingRef.current);
       timer.current = setTimeout(flush, UNDO_MS);
@@ -91,7 +91,7 @@ export function useRediscoverySession(cards: readonly RediscoveryCardResponse[])
 
   function undo() {
     if (!pendingRef.current) return;
-    setRestored(pendingRef.current.card);
+    setRestored(pendingRef.current);
     clearTimeout(timer.current);
     pendingRef.current = null;
     handled.current = undefined;
