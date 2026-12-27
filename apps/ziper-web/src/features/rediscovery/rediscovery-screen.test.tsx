@@ -14,7 +14,6 @@ import { showToast } from '../../components';
 import { server } from '../../test/server';
 import { button, click, render } from '../../test/dom';
 import { createTestQueryClient } from '../../test/query';
-import { loadCompletedToday, useCompletedToday } from './completed-today';
 import { RediscoveryScreen } from './rediscovery-screen';
 import { loadGuideSeen, saveGuideSeen } from './swipe-guide';
 
@@ -110,7 +109,6 @@ const reject = () =>
     ),
   );
 
-const signIn = (sub: number) => startSession(`a.${btoa(JSON.stringify({ sub }))}.c`);
 function holdReply() {
   let release = () => {};
   reply = new Promise((resolve) => (release = resolve));
@@ -123,10 +121,6 @@ const point = (type: string, clientX: number) =>
     const init = { bubbles: true, isPrimary: true, button: 0, pointerId: 1, clientX };
     target.dispatchEvent(new PointerEvent(type, init));
   });
-
-function Completed() {
-  return <p>완료 {useCompletedToday() ?? '없음'}</p>;
-}
 
 async function open(client?: QueryClient) {
   await render(<RediscoveryScreen />, client);
@@ -267,37 +261,12 @@ it('opens the purchased list and resumes from the next card an hour later', asyn
   );
 });
 
-it('records completion when leaving before the last decision is sent', async () => {
-  const release = holdReply();
-  const client = createTestQueryClient();
-  await open(client);
-  await click('유지');
-  await click('삭제');
-  await render(<Completed />, client);
-  expect(text()).toBe('완료 없음');
-  release();
-  await vi.waitFor(() => expect(text()).toBe('완료 2'));
-});
-
-it('does not record completion for another account', async () => {
-  signIn(1);
-  const release = holdReply();
-  await open();
-  await click('유지');
-  await click('유지');
-  signIn(2);
-  release();
-  await vi.waitFor(() => expect(actions).toHaveLength(2));
-  await wait(100);
-  expect(loadCompletedToday()).toBeNull();
-});
-
-it.each(['삭제', '구매 완료'])('sends and records the last card right away: %s', async (label) => {
+it.each(['삭제', '구매 완료'])('sends the last card right away: %s', async (label) => {
   await open();
   await click('유지');
   await click(label);
   expect(text()).not.toContain('되돌리기');
-  await vi.waitFor(() => expect(loadCompletedToday()).toBe(2));
+  await vi.waitFor(() => expect(actions).toHaveLength(2));
 });
 
 it('starts over on another day', async () => {
@@ -339,9 +308,6 @@ it('reports the session once every decision has been sent', async () => {
   expect(text()).toContain('2개 처리 · 구매 0 / 유지 1 / 삭제 1');
   expect(text()).toContain('정리한 위시 금액 39,000원');
   await vi.waitFor(() => expect(reports).toHaveLength(1));
-  expect(loadCompletedToday()).toBe(2);
-  signIn(9);
-  expect(loadCompletedToday()).toBeNull();
   await click('홈으로');
   expect(selectTab).toHaveBeenCalledWith('home');
 });

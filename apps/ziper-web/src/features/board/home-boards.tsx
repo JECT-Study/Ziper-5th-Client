@@ -1,7 +1,6 @@
 import { useGetBoards } from '@ziper/api';
 import { usePlatform } from '../../bridge/provider';
-import { Button } from '../../components';
-import { cx } from '../../components/cx';
+import { Button, Icon } from '../../components';
 import { useTabNavigation } from '../../shared/use-tab-navigation';
 import { BoardCard, BoardCardSkeleton } from './board-card';
 import { useBoardManage } from './use-board-manage';
@@ -20,21 +19,16 @@ export function HomeBoards() {
   const selectTab = useTabNavigation();
 
   return (
-    <section aria-labelledby="home-boards-title">
-      <div className={styles.homeCreate}>
-        <button
-          type="button"
-          className={cx(styles.createButton, styles.homeCreateButton)}
-          onClick={create.openSheet}
-        >
-          + 새 보드 만들기
-        </button>
-      </div>
-
-      <div className={styles.sectionHeader}>
-        <h2 id="home-boards-title" className={styles.sectionTitle}>
-          내 보드
-        </h2>
+    <section aria-labelledby="home-boards-title" style={{ paddingBottom: 8 }}>
+      <div className={styles.sectionHeader} style={{ paddingTop: 10, paddingBottom: 14 }}>
+        <div className={styles.homeTitle}>
+          <h2 id="home-boards-title" className={styles.sectionTitle}>
+            내 보드
+          </h2>
+          <button type="button" className={styles.createChip} onClick={create.openSheet}>
+            <Icon name="plus-fill" size={14} />새 보드
+          </button>
+        </div>
         <button type="button" className={styles.sectionLink} onClick={() => selectTab('board')}>
           전체 보기
         </button>

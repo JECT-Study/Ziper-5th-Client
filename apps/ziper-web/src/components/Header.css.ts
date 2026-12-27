@@ -49,9 +49,12 @@ export const title = style({
 export const right = style({ marginLeft: 'auto', display: 'flex' });
 
 export const iconButton = style({
+  position: 'relative',
   display: 'inline-flex',
   padding: 0,
   border: 'none',
   background: 'none',
   color: vars.color.icon.strong,
+  // 누르는 영역만 넓힌다.
+  '::after': { content: '', position: 'absolute', inset: -10 },
 });
