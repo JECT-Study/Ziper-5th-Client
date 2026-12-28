@@ -19,7 +19,7 @@ export function RediscoveryBanner({ count, onOpen, onRegister }: RediscoveryBann
           <span className={styles.bannerCaption}>
             {empty
               ? '다시 볼 상품이 없어요'
-              : `14일 넘게 안 본 상품${count === undefined ? '' : ` ${count}개`}`}
+              : `7일 넘게 안 본 상품${count === undefined ? '' : ` ${count}개`}`}
           </span>
           <strong className={styles.bannerTitle}>
             {empty ? '상품 저장 바로가기' : '재발견 바로가기'}

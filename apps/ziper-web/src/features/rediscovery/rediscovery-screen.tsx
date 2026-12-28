@@ -54,7 +54,7 @@ export function RediscoveryScreen() {
           onBoards={() => selectTab('board')}
         >
           <p className={styles.emptyText}>
-            {'저장 후 14일이 지난 미조회 상품이\n생기면 여기서 다시 살펴볼 수 있어요.'}
+            {'저장 후 7일이 지난 미조회 상품이\n생기면 여기서 다시 살펴볼 수 있어요.'}
           </p>
         </RediscoveryResult>
       ) : query.isEnabled && query.isError ? (
