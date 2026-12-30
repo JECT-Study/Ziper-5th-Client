@@ -5,7 +5,7 @@
       "source": "vercel-labs/agent-browser",
       "sourceType": "github",
       "skillPath": "skills/agent-browser/SKILL.md",
-      "computedHash": "13d4c36e4147478e4749ece397f7a37c7ed04cd2697d81f37ba3c241431e085f"
+      "computedHash": "8791c9ed69a16ab3eabd78f076107cfdfa10e685ac33d4d8e3539c7f60771abf"
     },
     "eas-app-stores": {
       "source": "expo/skills",
